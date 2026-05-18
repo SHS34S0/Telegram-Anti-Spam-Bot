@@ -49,11 +49,13 @@ def _format_bytes(size: int) -> str:
 
 
 def _hit_rate(ci) -> str:
+    """Return cache hit rate as a percent string, or '—' if cache was never used."""
     total = ci.hits + ci.misses
     return f"{ci.hits / total * 100:.0f}%" if total else "—"
 
 
 def _get_proc_info() -> dict:
+    """Read memory and thread stats from /proc/self/status. Returns dict with human-readable sizes."""
     fields = {"VmRSS", "VmPeak", "VmHWM", "VmSwap", "Threads", "FDSize"}
     result = {}
     try:
@@ -185,6 +187,8 @@ def _get_phash_str(bio):
 async def user_info(
     bot, c_id, u_id, user_full_name, chat_name, text, message_id: int | None = None
 ):
+    """Send a moderation alert to the superadmin with user photo and inline buttons.
+    First alert: photo + buttons for manual review. Second alert (same user): auto-ban immediately."""
     photos = await bot.get_user_profile_photos(u_id, limit=1)
 
     if not photos.total_count:

@@ -121,6 +121,8 @@ MUTE_LIST = {
 
 
 async def check_user_avatar(bot, user_id: int):
+    """Check profile photo with NudeNet. Returns True if nudity found, False if clean or no photo.
+    Max 2 checks run at the same time (semaphore) to not overload the server."""
     global _nude_semaphore
     # Якщо детектор не запустився, пропускаємо юзера
     if _nude_detector is None:
@@ -210,6 +212,7 @@ async def get_chat_settings(c_id):  # перевірка хто є канал ч
 
 
 def has_weird_chars(text):
+    """Return True if text has IPA or small-caps Unicode letters used by spammers."""
     if WEIRD_CHARS_RE.search(text):
         return True
     return False
@@ -217,6 +220,7 @@ def has_weird_chars(text):
 
 @alru_cache(maxsize=50000)
 async def msg_count(user_id, channel_id):
+    """Return True if user has written at least one message in this chat before."""
     db: aiosqlite.Connection = await db_manager.get_db()
     c = await db.cursor()  # 1. Створили курсор
     await c.execute(  # Виконали запит через ЦЕЙ курсор
@@ -228,6 +232,9 @@ async def msg_count(user_id, channel_id):
 
 
 def emoji_checker(text):
+    """Return a score 0-100: how much of the text is normal letters/digits.
+    100 = clean (short text or enough normal chars).
+    70-89 = delete only. Below 70 = delete + mute."""
     allowed = set(
         "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯabcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890!?,. "
     )
@@ -279,6 +286,7 @@ async def get_channel_owner(bot: Bot, channel_id: int):
 
 
 async def check_user_bio(bot, user_id):
+    """Check user bio for spam. Returns 100 (auto-ban), True (notify admin), or False (clean)."""
     try:
         chat_info = await bot.get_chat(user_id)
         bio = chat_info.bio
@@ -320,6 +328,7 @@ def check_card(text):
 
 
 def luhn_check(card_number):
+    """Return True if card number passes the Luhn algorithm (real card format)."""
     sum_ = 0
     parity = len(card_number) % 2
     for i, digit in enumerate(card_number):
@@ -339,6 +348,8 @@ def _calculate_phash(image_bytes):
 
 # -------------------------------------------
 async def check_hash(bot, photo):
+    """Download photo and compare its perceptual hash with known spam hashes.
+    Returns True if difference is 5 bits or less (same image after resize/recompress)."""
     try:
         file = await bot.get_file(photo.file_id)
 
@@ -369,6 +380,7 @@ async def check_hash(bot, photo):
 
 
 def massage_type_check(message):
+    """Return message content type as a string: text, photo, sticker, animation, video, document, or other."""
     if message.text:
         return "text"
     elif message.photo:
@@ -387,6 +399,8 @@ def massage_type_check(message):
 
 @alru_cache(maxsize=50000)
 async def check_dc_number(bot, u_id):
+    """Check user profile photo datacenter and known spam hashes.
+    Returns 100 (hash match → ban), 1 or 5 (suspicious DC → mute), other DC number, or None (no photo)."""
     photos = await bot.get_user_profile_photos(u_id, limit=1)
     # практика показала так буде краще
     if photos.total_count == 0:
@@ -404,6 +418,7 @@ async def check_dc_number(bot, u_id):
 
 
 def is_good_mention(entities, message):
+    """Return True if the only mention in the message is @admin (allowed, not spam)."""
     for e in entities:
         if e.type == "mention":
             mention_text = message[e.offset : e.offset + e.length]
@@ -449,6 +464,8 @@ async def send_remote_log(message, logger_token, admin_id, text):
 
 
 async def is_spam(message: str) -> bool:
+    """Send message to HuggingFace LLM and return True if the model says it is spam.
+    Used only for premium accounts with high user IDs (likely new fake accounts)."""
     headers = {
         "Authorization": f"Bearer {HF_TOKEN}",
         "Content-Type": "application/json",
@@ -488,6 +505,7 @@ def generate_message_link(message):
 
 
 def count_links(user_id, chat_id):
+    """Track link posts with a 3-minute sliding window. Return True if user posted 3+ links in 3 min (trigger mute)."""
     now = time.time()
     if user_id not in LINKS_HISTORY:
         LINKS_HISTORY[user_id] = deque()
@@ -521,6 +539,7 @@ async def change_user_status(user_id, status: int):
 
 
 async def get_user_lifespan(user_id, chat_id):
+    """Return seconds since user first joined this chat, or None if not found in DB."""
     db: aiosqlite.Connection = await db_manager.get_db()
     cursor = await db.execute(
         "SELECT join_date, (strftime('%s','now') - strftime('%s', join_date)) FROM chat_stats WHERE user_id = ? AND channel_id = ?",

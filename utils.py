@@ -13,6 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 async def safe_delete(message):
+    """Delete a message and send a remote log to the superadmin. Ignores 'already deleted' errors."""
     try:
         await message.delete()
         logger.warning(
@@ -43,6 +44,7 @@ async def safe_delete(message):
 
 
 async def safe_ban(message, u_id, sec=0):
+    """Ban user from the chat. If sec > 0, ban is temporary (lifted after that many seconds)."""
     try:
         if sec > 0:
             # Бан на час
@@ -70,6 +72,7 @@ async def safe_ban(message, u_id, sec=0):
 
 
 async def safe_mute(message, u_id, sec=0):
+    """Restrict user so they cannot send messages. sec=0 means until manually lifted."""
     try:
         end_date = int(time.time()) + sec
 
@@ -95,6 +98,7 @@ async def safe_mute(message, u_id, sec=0):
 
 
 async def delete_user_history(bot, u_id: int):
+    """Ban user in all known chats, delete their messages and remove their reactions from MSG_HISTORY and REACTION_HISTORY."""
     all_chats = set(fl.REACTION_HISTORY.get(u_id, {})) | set(
         fl.MSG_HISTORY.get(u_id, {})
     )
@@ -136,6 +140,7 @@ async def delete_user_history(bot, u_id: int):
 
 
 async def send_timed_msg(bot, chat_id, text, delay=60):
+    """Send a message to the chat and auto-delete it after `delay` seconds (default 60s)."""
     try:
         msg_info = await bot.send_message(chat_id=chat_id, text=text)
         await asyncio.sleep(delay)
