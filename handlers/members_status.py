@@ -59,11 +59,17 @@ async def track_manual_bans(event: ChatMemberUpdated, bot: Bot):
             ):  # minutes, is old
                 return
 
+            user_msgs = fl.MSG_HISTORY.get(user_banned, {}).get(c_id, {})
+            last_msg = ""
+            if user_msgs:
+                _, (_, content) = max(user_msgs.items(), key=lambda x: x[1][0])
+                last_msg = f"\n💬 Останнє повідомлення: {content}"
+
             await root.user_info(
                 bot,
                 c_id,
                 user_banned,
                 user_full_name,
                 chat_name,
-                f"\n🤲 Ручний бан користувача з ід {user_banned}\nЧас підписки {lifespan / 60} хвилин",
+                f"\n🤲 Ручний бан користувача з ід {user_banned}\nЧас підписки {lifespan / 60:.1f} хвилин{last_msg}",
             )

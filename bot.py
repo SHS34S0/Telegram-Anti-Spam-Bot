@@ -71,11 +71,11 @@ async def echo_handler(message: Message, bot: Bot) -> None:
         fl.MSG_HISTORY[u_id] = {}
     if c_id not in fl.MSG_HISTORY[u_id]:
         fl.MSG_HISTORY[u_id][c_id] = {}
-    fl.MSG_HISTORY[u_id][c_id][message.message_id] = (time.time(), None)
     chat_name = message.chat.title or "Особисті повідомлення"
     settings = await fl.get_chat_settings(c_id)
     # caption is used when media has a text under it (photo, video, etc.)
     text = message.text or message.caption
+    fl.MSG_HISTORY[u_id][c_id][message.message_id] = (time.time(), text[:200] if text else f"[{fl.massage_type_check(message)}]")
     entities = message.entities or message.caption_entities
     # active chats
     if c_id not in root.chats_info:
