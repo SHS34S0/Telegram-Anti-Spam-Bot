@@ -402,10 +402,12 @@ async def echo_handler(message: Message, bot: Bot) -> None:
 
 ####
 async def _flush_loop():
-    """Background task: flush active users to DB every 10 minutes."""
+    """Background task: flush active users and prune history every 10 minutes."""
     while True:
         await asyncio.sleep(600)
         await fl.flush_active_users()
+        fl.prune_history(fl.MSG_HISTORY, max_age=4 * 3600)
+        fl.prune_history(fl.REACTION_HISTORY, max_age=4 * 3600)
 
 
 async def main() -> None:

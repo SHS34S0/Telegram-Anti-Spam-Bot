@@ -94,6 +94,24 @@ async def flush_active_users():
     await db.commit()
 
 
+def prune_history(history: dict, max_age: float) -> None:
+    """Remove entries older than max_age seconds from a nested history dict."""
+    cutoff = time.time() - max_age
+    for u_id in list(history):
+        for c_id in list(history[u_id]):
+            fresh = {}
+            for msg_id, value in history[u_id][c_id].items():
+                timestamp = value[0]
+                content = value[1]
+                if timestamp > cutoff:
+                    fresh[msg_id] = (timestamp, content)
+            history[u_id][c_id] = fresh
+            if not history[u_id][c_id]:
+                del history[u_id][c_id]
+        if not history[u_id]:
+            del history[u_id]
+
+
 ##########################################################################
 # ініціалізація детектора
 try:
@@ -349,7 +367,8 @@ def _calculate_phash(image_bytes):
 # -------------------------------------------
 async def check_hash(bot, photo):
     """Download photo and compare its perceptual hash with known spam hashes.
-    Returns True if difference is 5 bits or less (same image after resize/recompress)."""
+    Returns True if difference is 5 bits or less (same image after resize/recompress).
+    """
     try:
         file = await bot.get_file(photo.file_id)
 
@@ -400,7 +419,8 @@ def massage_type_check(message):
 @alru_cache(maxsize=50000)
 async def check_dc_number(bot, u_id):
     """Check user profile photo datacenter and known spam hashes.
-    Returns 100 (hash match → ban), 1 or 5 (suspicious DC → mute), other DC number, or None (no photo)."""
+    Returns 100 (hash match → ban), 1 or 5 (suspicious DC → mute), other DC number, or None (no photo).
+    """
     photos = await bot.get_user_profile_photos(u_id, limit=1)
     # практика показала так буде краще
     if photos.total_count == 0:
