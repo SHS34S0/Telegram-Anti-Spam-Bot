@@ -355,15 +355,6 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     await fl.change_user_status(int(u_id), 1)
                     root.stats["premium work"] += 1
                     return
-                await root.user_info(
-                    bot,
-                    c_id,
-                    u_id,
-                    user_full_name,
-                    chat_name,
-                    f"{label}\n🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
-                    message.message_id,
-                )
             # remove this block after real tests
             fl.PASSPORT_HASHES.add(passport_hash)
 
