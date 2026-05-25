@@ -322,7 +322,6 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     )
             if await fl.check_user_avatar(bot, message.from_user.id):
                 # тепер тут тільки оповіщення для ручної перевірки
-                # варто зробити подвійну перевірку з інтервалом для тих в кого фото нема
                 await root.user_info(
                     bot,
                     c_id,
@@ -331,41 +330,41 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     chat_name,
                     f"Фото\nn⛔️⛔️⛔️⛔️⛔️⛔️\n{fl.generate_message_link(message)}\n\n{(text or '')[:200]}",
                 )
-            if message.from_user.is_premium and u_id > 7700000000:
-                ################################################################################
-                if text:
-                    if await fl.is_spam(text):
-                        # винести функцією показала гуд
-                        await utils.safe_ban(message, u_id)
-                        await utils.safe_delete(message)
-                        asyncio.create_task(
-                            utils.send_timed_msg(
-                                bot, c_id, msg.SpamMessage.spam(user_full_name)
-                            )
+            # test: check all new users with high ID, not only premium
+            if u_id > 7700000000:
+                label = "ПРЕМІУМ AI" if message.from_user.is_premium else "РОБОТА AI"
+                if text and await fl.is_spam(text):
+                    await utils.safe_ban(message, u_id)
+                    await utils.safe_delete(message)
+                    asyncio.create_task(
+                        utils.send_timed_msg(
+                            bot, c_id, msg.SpamMessage.spam(user_full_name)
                         )
-                        await root.user_info(
-                            bot,
-                            c_id,
-                            u_id,
-                            user_full_name,
-                            chat_name,
-                            f"ПРЕМІУМ AI\n🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
-                        )
-                        fl.GLOBAL_BANNED.add(int(u_id))
-                        await utils.delete_user_history(bot, u_id)
-                        # status 1 is ban
-                        await fl.change_user_status(int(u_id), 1)
-                        root.stats["premium work"] += 1
-                        return
+                    )
+                    await root.user_info(
+                        bot,
+                        c_id,
+                        u_id,
+                        user_full_name,
+                        chat_name,
+                        f"{label}\n🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
+                    )
+                    fl.GLOBAL_BANNED.add(int(u_id))
+                    await utils.delete_user_history(bot, u_id)
+                    # status 1 is ban
+                    await fl.change_user_status(int(u_id), 1)
+                    root.stats["premium work"] += 1
+                    return
                 await root.user_info(
                     bot,
                     c_id,
                     u_id,
                     user_full_name,
                     chat_name,
-                    f"ПРЕМІУМ\n🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
+                    f"{label}\n🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
                     message.message_id,
                 )
+            # remove this block after real tests
             fl.PASSPORT_HASHES.add(passport_hash)
 
         else:
