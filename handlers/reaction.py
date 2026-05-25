@@ -8,6 +8,7 @@ import config
 import filters as fl
 import messages as msg
 from utils import send_timed_msg, delete_user_history
+from handlers import root
 
 message_reaction = Router()
 logger = logging.getLogger(__name__)
@@ -39,6 +40,8 @@ async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
                 return
     # example: {123456: {-100987: {99: (1715000000, [ReactionTypeEmoji(emoji='👍'), ReactionTypeEmoji(emoji='❤️')])}}}
     now = time.time()
+    # capture before update — True means we already checked this user in this chat
+    already_seen = u_id in fl.REACTION_HISTORY and c_id in fl.REACTION_HISTORY.get(u_id, {})
     if reaction.new_reaction:
         if u_id not in fl.REACTION_HISTORY:
             fl.REACTION_HISTORY[u_id] = {}
@@ -53,7 +56,7 @@ async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
             if c_id in fl.REACTION_HISTORY[u_id]:
                 fl.REACTION_HISTORY[u_id][c_id].pop(reaction.message_id, None)
     # ==========================================================
-    if await fl.msg_count(u_id, c_id):
+    if await fl.msg_count(u_id, c_id) or already_seen:
         return
     # Ставить реакції. чи забирає ?
     if not reaction.new_reaction:
@@ -65,8 +68,26 @@ async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
         logger.warning(
             f"Заблоковано {user_full_name} {u_id}\nГрупа {reaction.chat.title} {c_id} \nПричина: Reaction Spam"
         )
-
         asyncio.create_task(
             send_timed_msg(bot, c_id, msg.SpamMessage.reaction_spam(user_full_name))
         )
         return
+    chat_name = reaction.chat.title or str(c_id)
+    bio = await fl.check_user_bio(bot, u_id)
+    if bio == 100:
+        await bot.ban_chat_member(chat_id=c_id, user_id=u_id)
+        fl.GLOBAL_BANNED.add(u_id)
+        await delete_user_history(bot, u_id)
+        asyncio.create_task(
+            send_timed_msg(bot, c_id, msg.SpamMessage.spam(user_full_name))
+        )
+        logger.warning(
+            f"Заблоковано {user_full_name} {u_id}\nГрупа {reaction.chat.title} {c_id}\nПричина: Bad bio"
+        )
+        return
+    if bio:
+        chat_info = await bot.get_chat(u_id)
+        await root.user_info(
+            bot, c_id, u_id, user_full_name, chat_name,
+            f"Біо (реакція)\n\n{chat_info.bio}",
+        )
