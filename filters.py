@@ -504,7 +504,9 @@ async def is_spam(message: str) -> bool:
             response = await client.post(
                 API_URL, headers=headers, json=body, timeout=TIMEOUT
             )
-            response.raise_for_status()
+            if not response.is_success:
+                logger.error(f"AI API error {response.status_code}: {response.text}")
+                return False
             data = response.json()
             answer = data["choices"][0]["message"]["content"].strip().upper()
 
