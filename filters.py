@@ -38,6 +38,7 @@ PASSPORT_HASHES: set[int] = (
     set()
 )  # hashes of (user_id, name, username) to skip unchanged passports
 ACTIVE_USERS: set[int] = set()  # user_ids active since last flush
+AI_REQUESTS: int = 0
 
 
 async def load_banned_users():
@@ -486,6 +487,8 @@ async def send_remote_log(message, logger_token, admin_id, text):
 async def is_spam(message: str) -> bool:
     """Send message to HuggingFace LLM and return True if the model says it is spam.
     Used only for premium accounts with high user IDs (likely new fake accounts)."""
+    global AI_REQUESTS
+    AI_REQUESTS += 1
     headers = {
         "Authorization": f"Bearer {HF_TOKEN}",
         "Content-Type": "application/json",
@@ -509,7 +512,6 @@ async def is_spam(message: str) -> bool:
                 return False
             data = response.json()
             answer = data["choices"][0]["message"]["content"].strip().upper()
-
             return "SPAM" in answer
         except Exception as e:
             logger.error(f"Помилка при спробі аналізувати повідомлення AI {e}")

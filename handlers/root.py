@@ -415,7 +415,8 @@ async def root_info(message: Message, bot: Bot):
                     f"  Хеш фото: <b>{stats['found hash']}</b>\n"
                     f"  Поганий DC: <b>{stats['bad dc']}</b>\n"
                     f"  Погане біо: <b>{stats['bad bio']}</b>\n"
-                    f"  Преміум AI: <b>{stats['premium work']}</b>"
+                    f"  Преміум AI: <b>{stats['premium work']}</b>\n\n"
+                    f"🤖 <b>AI запити:</b> <b>{fl.AI_REQUESTS}</b>"
                 ),
                 parse_mode="HTML",
             )
