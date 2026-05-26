@@ -68,6 +68,7 @@ async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
         logger.warning(
             f"Заблоковано {user_full_name} {u_id}\nГрупа {reaction.chat.title} {c_id} \nПричина: Reaction Spam"
         )
+        await fl.send_remote_log(config.help_token, config.root, "BAN REACTION SPAM", user_id=u_id, user_name=user_full_name, chat_name=reaction.chat.title)
         asyncio.create_task(
             send_timed_msg(bot, c_id, msg.SpamMessage.reaction_spam(user_full_name))
         )
@@ -84,6 +85,7 @@ async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
         logger.warning(
             f"Заблоковано {user_full_name} {u_id}\nГрупа {reaction.chat.title} {c_id}\nПричина: Bad bio"
         )
+        await fl.send_remote_log(config.help_token, config.root, "BAN BAD BIO (reaction)", user_id=u_id, user_name=user_full_name, chat_name=reaction.chat.title)
         return
     if bio:
         chat_info = await bot.get_chat(u_id)

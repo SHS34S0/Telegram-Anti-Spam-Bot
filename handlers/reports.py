@@ -3,6 +3,7 @@ import logging
 import time
 
 import aiosqlite
+import config
 from aiogram import Bot, F, Router
 import filters as fl
 from database import db_manager
@@ -292,6 +293,7 @@ async def report_action(callback: CallbackQuery, bot: Bot):
                 except Exception as e:
                     logger.warning(f"Cannot delete reported message {message_id} in {chat_id}: {e}")
             result_text = f"⛔️ Заблоковано. Дія: {actor}"
+            await fl.send_remote_log(config.help_token, config.root, f"REPORT BAN (by {actor})", user_id=user_id, user_name=user_name, chat_name=str(chat_id))
             asyncio.create_task(
                 send_timed_msg(
                     bot, chat_id,
@@ -322,6 +324,7 @@ async def report_action(callback: CallbackQuery, bot: Bot):
                 except Exception as e:
                     logger.warning(f"Cannot delete reported message {message_id} in {chat_id}: {e}")
             result_text = f"🔇 Замучено на 24г (дефолт). Дія: {actor}"
+            await fl.send_remote_log(config.help_token, config.root, f"REPORT MUTE 24h (by {actor})", user_id=user_id, user_name=user_name, chat_name=str(chat_id))
             asyncio.create_task(
                 send_timed_msg(
                     bot, chat_id,

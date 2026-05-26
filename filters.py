@@ -185,7 +185,7 @@ async def check_user_avatar(bot, user_id: int):
                 return 50  # МУТ
 
     except Exception as e:
-        logger.warning(f"Помилка перевірки аватара {user_id}: {e}")
+        logger.error(f"Помилка перевірки аватара {user_id}: {e}")
 
     finally:
         # видалення файлу
@@ -447,40 +447,35 @@ def is_good_mention(entities, message):
     return False
 
 
-async def send_remote_log(message, logger_token, admin_id, text):
-    user = message.from_user
-    chat = message.chat
-
-    msg_link = (
-        message.get_url()
-        if chat.type in ["supergroup", "channel"]
-        else "ПП / Приватна група"
-    )
+async def send_remote_log(token, admin_id, action, *, message=None, user_id=None, user_name=None, chat_name=None):
+    if message:
+        u_id = message.from_user.id
+        u_name = message.from_user.full_name
+        c_name = message.chat.title
+        link = message.get_url() if message.chat.type in ["supergroup", "channel"] else None
+        msg_text = message.text or "Медіа/Інше"
+    else:
+        u_id, u_name, c_name, link, msg_text = user_id, user_name, chat_name, None, None
 
     log_text = (
-        f"🚨 <b>{text}</b>\n"
+        f"🚨 <b>{action}</b>\n"
         f"━━━━━━━━━━━━━━\n"
-        f"👤 <b>Юзер:</b> {user.full_name} (<code>{user.id}</code>)\n"
-        f"📍 <b>Чат:</b> {chat.title}\n"
-        f"🔗 <a href='{msg_link}'>Посилання на пост</a>\n"
-        f"📝 <b>Текст:</b> <code>{message.text or 'Медіа/Інше'}</code>"
+        f"👤 <b>Юзер:</b> {u_name} (<code>{u_id}</code>)\n"
+        f"📍 <b>Чат:</b> {c_name}\n"
     )
+    if link:
+        log_text += f"🔗 <a href='{link}'>Посилання на пост</a>\n"
+    if msg_text:
+        log_text += f"📝 <b>Текст:</b> <code>{msg_text}</code>"
 
-    # HTTP
-    url = f"https://api.telegram.org/bot{logger_token}/sendMessage"
-    payload = {
-        "chat_id": admin_id,
-        "text": log_text,
-        "parse_mode": "HTML",
-        "disable_web_page_preview": False,  # Щоб бачити прев'ю посилання
-    }
-
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    payload = {"chat_id": admin_id, "text": log_text, "parse_mode": "HTML", "disable_web_page_preview": False}
     try:
         async with aiohttp.ClientSession() as session:
             async with session.post(url, json=payload) as response:
                 return await response.json()
     except Exception as e:
-        logger.warning(f"External bot send failed: {e}")
+        logger.warning(f"Remote log send failed: {e}")
 
 
 @alru_cache(maxsize=512)
@@ -512,7 +507,7 @@ async def is_spam(message: str) -> bool:
             answer = data["choices"][0]["message"]["content"].strip().upper()
             return "SPAM" in answer
         except Exception as e:
-            logger.error(f"Помилка при спробі аналізувати повідомлення AI {e}")
+            logger.error(f"Помилка при спробі аналізувати повідомлення AI {e}: {message[:100]!r}")
             return False
 
 

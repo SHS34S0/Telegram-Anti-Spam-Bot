@@ -244,13 +244,14 @@ async def user_info(
             try:
                 await bot.delete_message(chat_id=c_id, message_id=message_id)
             except Exception as e:
-                logger.warning(f"Auto-ban: failed to delete message {message_id}: {e}")
+                logger.error(f"Auto-ban: failed to delete message {message_id}: {e}")
 
         # Ban user in the current chat immediately
         try:
             await bot.ban_chat_member(chat_id=c_id, user_id=u_id)
+            await fl.send_remote_log(config.help_token, config.root, "AUTO-BAN (second alert)", user_id=u_id, user_name=user_full_name, chat_name=chat_name)
         except Exception as e:
-            logger.warning(f"Auto-ban: failed to ban {u_id} in {c_id}: {e}")
+            logger.error(f"Auto-ban: failed to ban {u_id} in {c_id}: {e}")
 
         await bot.send_message(
             chat_id=str(config.root),

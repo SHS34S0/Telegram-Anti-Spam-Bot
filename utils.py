@@ -21,12 +21,7 @@ async def safe_delete(message):
         )
 
         if not message.from_user.is_bot:
-            await fl.send_remote_log(
-                message,
-                config.help_token,
-                config.root,
-                "DELETE MESSAGE",
-            )
+            await fl.send_remote_log(config.help_token, config.root, "DELETE MESSAGE", message=message)
         root.stats["total delete messages"] += 1
     except TelegramBadRequest as e:
         # Message was already deleted by admin or expired — not a real error
@@ -35,12 +30,7 @@ async def safe_delete(message):
         logger.error(
             f"помилка {e} при видаленні повідомлення від {message.from_user.first_name} {message.from_user.username} {message.from_user.id}"
         )
-        await fl.send_remote_log(
-            message,
-            config.help_token,
-            config.root,
-            "Помилка при видаленні повідомлення",
-        )
+        await fl.send_remote_log(config.help_token, config.root, "Помилка при видаленні повідомлення", message=message)
 
 
 async def safe_ban(message, u_id, sec=0):
@@ -56,19 +46,14 @@ async def safe_ban(message, u_id, sec=0):
         logger.warning(
             f"Заблоковано {message.from_user.first_name} {message.from_user.username} {message.from_user.id}\nГрупа {message.chat.title} {message.chat.id}"
         )
-        await fl.send_remote_log(message, config.help_token, config.root, "BAN USER")
+        await fl.send_remote_log(config.help_token, config.root, "BAN USER", message=message)
         root.stats["total ban"] += 1
     except Exception as e:
         # Ловимо помилки (наприклад, бот не адмін)
         logger.error(
             f"Помилка {e} блокування користувача {message.from_user.first_name} {message.from_user.username} {message.from_user.id}\nГрупа {message.chat.title} {message.chat.id}"
         )
-        await fl.send_remote_log(
-            message,
-            config.help_token,
-            config.root,
-            "Помилка при блокуванні користувача",
-        )
+        await fl.send_remote_log(config.help_token, config.root, "Помилка при блокуванні користувача", message=message)
 
 
 async def safe_mute(message, u_id, sec=0):
@@ -85,16 +70,14 @@ async def safe_mute(message, u_id, sec=0):
         logger.warning(
             f"МУТ {message.from_user.first_name} {message.from_user.username} {message.from_user.id}\nГрупа {message.chat.title} {message.chat.id}"
         )
-        await fl.send_remote_log(message, config.help_token, config.root, "MUTE USER")
+        await fl.send_remote_log(config.help_token, config.root, "MUTE USER", message=message)
         root.stats["total mute"] += 1
 
     except Exception as e:
         logger.error(
             f"Помилка {e} при спроби замутити користувача {message.from_user.first_name} {message.from_user.username} {message.from_user.id}\nГрупа {message.chat.title} {message.chat.id}"
         )
-        await fl.send_remote_log(
-            message, config.help_token, config.root, "Помилка під час мут користувача"
-        )
+        await fl.send_remote_log(config.help_token, config.root, "Помилка під час мут користувача", message=message)
 
 
 async def delete_user_history(bot, u_id: int):
