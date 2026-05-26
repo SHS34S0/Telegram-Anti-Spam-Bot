@@ -416,7 +416,7 @@ async def root_info(message: Message, bot: Bot):
                     f"  Поганий DC: <b>{stats['bad dc']}</b>\n"
                     f"  Погане біо: <b>{stats['bad bio']}</b>\n"
                     f"  Преміум AI: <b>{stats['premium work']}</b>\n\n"
-                    f"🤖 <b>AI запити:</b> <b>{fl.AI_REQUESTS}</b>"
+                    f"🤖 <b>AI (is_spam):</b> запитів: <b>{fl.is_spam.cache_info().misses}</b>, з кешу: <b>{fl.is_spam.cache_info().hits}</b>"
                 ),
                 parse_mode="HTML",
             )
