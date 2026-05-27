@@ -382,7 +382,7 @@ async def check_hash(bot, photo):
 
         for saved_hash in PHOTO_HASH.keys():
             if new_hash - saved_hash <= THRESHOLD:
-                logger.warning(f"HASH {saved_hash}")
+                logger.warning(f"HASH match: saved={saved_hash} distance={new_hash - saved_hash}")
                 db = await db_manager.get_db()
                 await db.execute(
                     """

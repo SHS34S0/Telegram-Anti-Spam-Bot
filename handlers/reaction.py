@@ -78,7 +78,7 @@ async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
         fl.GLOBAL_BANNED.add(u_id)
         await delete_user_history(bot, u_id)
         asyncio.create_task(
-            send_timed_msg(bot, c_id, msg.SpamMessage.spam(user_full_name))
+            send_timed_msg(bot, c_id, msg.SpamMessage.reaction_spam(user_full_name))
         )
         logger.warning(
             f"Banned {user_full_name} ({u_id}) in {reaction.chat.title} ({c_id}): Bad bio"
@@ -89,5 +89,5 @@ async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
         chat_info = await bot.get_chat(u_id)
         await root.user_info(
             bot, c_id, u_id, user_full_name, chat_name,
-            f"Біо (реакція)\n\n{chat_info.bio}",
+            f"Біо (реакція(звіт без бану))\n\n{chat_info.bio}",
         )
