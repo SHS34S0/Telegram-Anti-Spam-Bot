@@ -10,7 +10,7 @@ new_users = Router()
 logger = logging.getLogger(__name__)
 
 
-# обробка вступу
+# handle new member join
 @new_users.chat_member(
     ChatMemberUpdatedFilter(member_status_changed=IS_NOT_MEMBER >> MEMBER)
 )
@@ -19,7 +19,7 @@ async def on_user_join(event: ChatMemberUpdated):
     c_id = event.chat.id
     user_id = event.new_chat_member.user.id
     full_name = event.new_chat_member.user.full_name
-    username = event.new_chat_member.user.username  # Може бути None
+    username = event.new_chat_member.user.username  # may be None
 
     await fl.register_or_update_passport(user_id, full_name, username)
     await db.execute(
@@ -32,5 +32,5 @@ async def on_user_join(event: ChatMemberUpdated):
     )
     await db.commit()
     logger.warning(
-        f"Користувач {full_name} ({username}, {user_id}) приєднався до чату {event.chat.title} ({c_id})"
+        f"User {full_name} ({username}, {user_id}) joined chat {event.chat.title} ({c_id})"
     )

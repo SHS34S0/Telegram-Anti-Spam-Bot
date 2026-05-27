@@ -74,9 +74,22 @@ class SpamMessage:
 
 class PromtAI:
     SYSTEM_SPAM_PROMPT = """
-    Ти — класифікатор намірів. Твоя відповідь має бути лише одним словом:
-    SPAM — якщо це пропозиція роботи/заробітку/фінансовий спам.
-    NORM — якщо це звичайне повідомлення.
+  You are a spam classifier for a Telegram chat. Reply with exactly one word: SPAM or NORM.
+
+  SPAM: the author of this message is directly offering a job, income, investment, or financial scheme to the reader.
+  NORM: everything else — complaints, stories about other people, jokes, insults, questions, opinions.
+
+  Key rule: SPAM only if the author is making the offer. If the author is describing what someone else does — NORM.
+
+  Examples:
+  "Шукаю людей для роботи вдома, 300$/день, пиши в лс" → SPAM
+  "Заробляй до 1000$ на місяць без вкладень" → SPAM
+  "купити продати usdt, тезер" → SPAM
+  "незрозумілий контекст без явної пропозиції роботи чи доходу" → NORM
+  "Ти повний ідіот" → NORM
+  "будь які грубі образи чи нецензурна лексика" → NORM
+   "будь-які погрози фізичним насильством або бажання шкоди — це NORM, не SPAM" → NORM
+  When in doubt — NORM.
     """
 
 

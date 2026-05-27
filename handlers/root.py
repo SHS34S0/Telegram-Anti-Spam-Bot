@@ -201,15 +201,15 @@ async def user_info(
         fl.SUSPICIOUS_USERS.add(u_id)
         return
 
-    # Якщо фото є, йдемо далі без зайвих відступів
+    # if photo exists, continue
     photo = photos.photos[0][-1]
-    # Якщо фото в базі нам звіт не потрібен
+    # skip if hash already in DB
     if await fl.check_hash(bot, photo):
         return
     photo_file_id = photo.file_id
     suffix = photo.file_unique_id[-3:]
 
-    # Завантаження та генерація phash
+    # download and calculate phash
     file = await bot.get_file(photo_file_id)
     bio = io.BytesIO()
     await bot.download_file(file.file_path, bio)
@@ -233,7 +233,7 @@ async def user_info(
     # Second alert for same user = auto-ban without sending photo again
     if u_id in fl.SUSPICIOUS_USERS:
         logger.warning(
-            f"Користувач вдруге засвітився як підозрілий {c_id}, {u_id}, {user_full_name}\n {text}"
+            f"User {u_id} ({user_full_name}) triggered alert twice in {c_id}: {text}"
         )
         fl.SUSPICIOUS_USERS.discard(int(u_id))  # type: ignore[attr-defined]
         fl.GLOBAL_BANNED.add(u_id)
@@ -244,14 +244,14 @@ async def user_info(
             try:
                 await bot.delete_message(chat_id=c_id, message_id=message_id)
             except Exception as e:
-                logger.error(f"Auto-ban: failed to delete message {message_id}: {e}")
+                await fl.send_error_log(f"Auto-ban: failed to delete msg={message_id} in chat={c_id} for user={u_id}: {e}")
 
         # Ban user in the current chat immediately
         try:
             await bot.ban_chat_member(chat_id=c_id, user_id=u_id)
             await fl.send_remote_log(config.help_token, config.root, "AUTO-BAN (second alert)", user_id=u_id, user_name=user_full_name, chat_name=chat_name)
         except Exception as e:
-            logger.error(f"Auto-ban: failed to ban {u_id} in {c_id}: {e}")
+            await fl.send_error_log(f"Auto-ban: failed to ban {u_id} ({user_full_name}) in {c_id}: {e}")
 
         await bot.send_message(
             chat_id=str(config.root),
@@ -299,7 +299,7 @@ def moder_menu(user_id, photo_hash=None):
     )
 
     builder.adjust(3, 1)
-    return builder.as_markup()  # Повертаємо готовий результат
+    return builder.as_markup()
 
 
 ########################################################################3
@@ -474,9 +474,8 @@ async def admin_settings(callback: CallbackQuery, bot: Bot):
         try:
             new_hash_obj = imagehash.hex_to_hash(hash_value)
             fl.PHOTO_HASH[new_hash_obj] = True
-            # скидаємо кеш в цій сесії для користувача
+            # clear user cache for this session
             fl.check_dc_number.cache_invalidate(bot, user_to_clear)
-            # вікно
             await callback.answer(
                 "✅ Фото додано в базу\nКеш юзера очищено!", show_alert=True
             )

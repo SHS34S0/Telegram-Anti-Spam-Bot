@@ -45,10 +45,8 @@ async def check_own_groups(db, user_id):
         "SELECT chat_id FROM chat_links WHERE owner_id = ?",
         (user_id,),
     )
-    rows = await c.fetchall()  # отримуємо список кортежів
-    chat_ids = [
-        row[0] for row in rows
-    ]  # беремо перший (і єдиний) елемент кожного кортежу
+    rows = await c.fetchall()
+    chat_ids = [row[0] for row in rows]
     return chat_ids
 
 
@@ -58,10 +56,8 @@ async def check_admin_groups(db, user_id):
         "SELECT chat_id FROM admins WHERE admin_id = ? AND status = 1",
         (user_id,),
     )
-    rows = await c.fetchall()  # отримуємо список кортежів
-    chat_ids = [
-        row[0] for row in rows
-    ]  # беремо перший (і єдиний) елемент кожного кортежу
+    rows = await c.fetchall()
+    chat_ids = [row[0] for row in rows]
     return chat_ids
 
 
@@ -99,7 +95,7 @@ def settings():
         ),
     )
     builder.adjust(1)
-    return builder.as_markup()  # Повертаємо готовий результат
+    return builder.as_markup()
 
 
 async def on_off_buttons(db, bot, chat_ids, feature):
@@ -119,7 +115,7 @@ async def on_off_buttons(db, bot, chat_ids, feature):
                 ),
             )
         except (TelegramForbiddenError, TelegramBadRequest) as e:
-            logger.error(f"Видаляємо з бази канал {e}")
+            await fl.send_error_log(f"Bot removed from chat {id}, deleting from DB: {e}")
             c = await db.cursor()
             await c.execute("DELETE FROM chat_links WHERE chat_id = ?", (id,))
             await c.execute("DELETE FROM admins WHERE chat_id = ?", (id,))
@@ -132,7 +128,7 @@ async def on_off_buttons(db, bot, chat_ids, feature):
         InlineKeyboardButton(text="Назад", callback_data="my_settings"),
     )
     builder.adjust(3)
-    return builder.as_markup()  # Повертаємо готовий результат
+    return builder.as_markup()
 
 
 async def add_admin(db, bot, chat_ids):
@@ -146,20 +142,20 @@ async def add_admin(db, bot, chat_ids):
                 ),
             )
         except (TelegramForbiddenError, TelegramBadRequest) as e:
-            logger.error(f"Видаляємо з бази канал {e}")
+            await fl.send_error_log(f"Bot removed from chat {id}, deleting from DB: {e}")
             c = await db.cursor()
             await c.execute("DELETE FROM chat_links WHERE chat_id = ?", (id,))
             await c.execute("DELETE FROM admins WHERE chat_id = ?", (id,))
             await db.commit()
             continue
         except Exception as e:
-            logger.error(f"Щось інше {e}")
+            await fl.send_error_log(f"Unexpected error in add_admin for chat {id}: {e}")
             continue
     builder.add(
         InlineKeyboardButton(text="Назад", callback_data="my_settings"),
     )
     builder.adjust(1)
-    return builder.as_markup()  # Повертаємо готовий результат
+    return builder.as_markup()
 
 
 async def admin_list(db, bot, chat_id):
@@ -167,7 +163,7 @@ async def admin_list(db, bot, chat_id):
     try:
         admins = await bot.get_chat_administrators(chat_id)
         for admin_id in admins:
-            # Пропускаємо ботів, щоб не пробувати призначити їх адмінами
+            # skip bots
             if admin_id.user.is_bot:
                 continue
 
@@ -189,7 +185,7 @@ async def admin_list(db, bot, chat_id):
                 ),
             )
     except Exception as e:
-        logger.error(f"Видаляємо з бази канал {e}")
+        await fl.send_error_log(f"Bot removed from chat {chat_id}, deleting from DB: {e}")
         await db.execute("DELETE FROM chat_links WHERE chat_id = ?", (chat_id,))
         await db.execute("DELETE FROM admins WHERE chat_id = ?", (chat_id,))
         await db.commit()
@@ -205,7 +201,7 @@ async def admin_list(db, bot, chat_id):
 
 admin_router = Router()
 
-# Одне правило для всього файлу: пропускати ТІЛЬКИ приватні повідомлення
+# only handle private messages
 admin_router.message.filter(F.chat.type == "private")
 
 
@@ -230,7 +226,6 @@ async def admin_start(message: Message):
         admin_help_text = (
             "👮‍♂️ <b>Список груп, де ви є власником:</b>\n\n"
             "Оберіть чат, куди хочете додати адмінів, які зможуть керувати налаштуваннями бота."
-            # "Контролюйте кому ви надали право керувати своїми чатами за допомогою команди /my_admins"
         )
         chat_ids = await check_own_groups(db, message.from_user.id)
         await message.answer(
@@ -305,17 +300,10 @@ async def admin_settings(callback: CallbackQuery):
         await callback.message.edit_text(text_settint, reply_markup=settings())
     elif result.startswith("name_group:"):
         chat_id = int(result.split(":")[1])
-
-        # # БРОНЯ
-        # own_ids = await check_own_groups(db, callback.from_user.id)
-
-        # if chat_id in own_ids:
         text = "⚙️ Список адміністраторів чату\n"
         await callback.message.edit_text(
             text, reply_markup=await admin_list(db, callback.bot, chat_id)
         )
-        # else:
-        #     await callback.answer("❌ Керувати модераторами може виключно власник чату!", show_alert=True)
     elif result.startswith("remove_moder:"):
         chat_id = int(result.split(":")[1])
         admin_id = result.split(":")[2]

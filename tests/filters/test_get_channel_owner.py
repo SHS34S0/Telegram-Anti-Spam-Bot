@@ -6,7 +6,7 @@ from filters import get_channel_owner
 @pytest.mark.asyncio
 async def test_get_channel_owner_returns_creator_id():
     mock_bot = MagicMock()
-    # bot.get_chat_administrat має повернути список словників ід та статус
+    # get_chat_administrators must return a list of members with id and status
     mock_bot.get_chat_administrators = AsyncMock(
         return_value=[
             MagicMock(status="member", user=MagicMock(id=101)),

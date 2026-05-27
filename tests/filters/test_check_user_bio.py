@@ -6,12 +6,12 @@ from filters import check_user_bio
 @pytest.mark.asyncio
 async def test_check_user_bio_no_bio():
     mock_bot = MagicMock()
-    # AsyncMock замість звичайного MagicMock коли метод викликається через await
+    # use AsyncMock instead of MagicMock when the method is called with await
     mock_bot.get_chat = AsyncMock(return_value=MagicMock(bio=None))
-    # викликаєш реальну функцію, але замість справжнього Telegram-бота передаєш свій мок
+    # call the real function with a mock bot instead of a real Telegram bot
     result = await check_user_bio(mock_bot, user_id=123)
     assert result == False
-    # не мок бота а саме get_chat бо саме його ми викликали
+    # assert on get_chat specifically because that is what the function calls
     mock_bot.get_chat.assert_called_once_with(123)
 
 

@@ -14,7 +14,7 @@ def mock_msg():
 
 @patch("utils.fl.send_remote_log")
 @pytest.mark.asyncio
-# функція містить залежність з fl. тож її треба предати як аргумент
+# function depends on fl so the mock must be passed as an argument
 async def test_safe_delete_success(mock_send_remote_log, mock_msg):
     await safe_delete(mock_msg)
     mock_msg.delete.assert_called_once()

@@ -17,7 +17,7 @@ async def safe_delete(message):
     try:
         await message.delete()
         logger.warning(
-            f"Видалено від {message.from_user.first_name} {message.from_user.username} {message.from_user.id}\nГрупа {message.chat.title} {message.chat.id}\nПовідомлення: {fl.massage_type_check(message)} {message.text}"
+            f"Deleted: user={message.from_user.id} ({message.from_user.first_name} {message.from_user.username}) chat={message.chat.id} ({message.chat.title}) type={fl.massage_type_check(message)} text={message.text}"
         )
 
         if not message.from_user.is_bot:
@@ -27,33 +27,29 @@ async def safe_delete(message):
         # Message was already deleted by admin or expired — not a real error
         logger.warning(f"Message already gone, skipping delete: {e}")
     except Exception as e:
-        logger.error(
-            f"помилка {e} при видаленні повідомлення від {message.from_user.first_name} {message.from_user.username} {message.from_user.id}"
-        )
-        await fl.send_remote_log(config.help_token, config.root, "Помилка при видаленні повідомлення", message=message)
+        await fl.send_error_log(f"Delete failed: user={message.from_user.id} ({message.from_user.full_name}) chat={message.chat.id} msg={message.message_id}: {e}")
+        await fl.send_remote_log(config.help_token, config.root, "Delete message error", message=message)
 
 
 async def safe_ban(message, u_id, sec=0):
     """Ban user from the chat. If sec > 0, ban is temporary (lifted after that many seconds)."""
     try:
         if sec > 0:
-            # Бан на час
+            # temporary ban
             end_date = int(time.time()) + sec
             await message.chat.ban(user_id=u_id, until_date=end_date)
         else:
-            # Бан назавжди
+            # permanent ban
             await message.chat.ban(user_id=u_id)
         logger.warning(
-            f"Заблоковано {message.from_user.first_name} {message.from_user.username} {message.from_user.id}\nГрупа {message.chat.title} {message.chat.id}"
+            f"Banned: user={message.from_user.id} ({message.from_user.first_name} {message.from_user.username}) chat={message.chat.id} ({message.chat.title})"
         )
         await fl.send_remote_log(config.help_token, config.root, "BAN USER", message=message)
         root.stats["total ban"] += 1
     except Exception as e:
-        # Ловимо помилки (наприклад, бот не адмін)
-        logger.error(
-            f"Помилка {e} блокування користувача {message.from_user.first_name} {message.from_user.username} {message.from_user.id}\nГрупа {message.chat.title} {message.chat.id}"
-        )
-        await fl.send_remote_log(config.help_token, config.root, "Помилка при блокуванні користувача", message=message)
+        # catch errors (e.g. bot is not admin)
+        await fl.send_error_log(f"Ban failed: user={message.from_user.id} ({message.from_user.full_name}) chat={message.chat.id} ({message.chat.title}) sec={sec}: {e}")
+        await fl.send_remote_log(config.help_token, config.root, "Ban user error", message=message)
 
 
 async def safe_mute(message, u_id, sec=0):
@@ -68,16 +64,14 @@ async def safe_mute(message, u_id, sec=0):
             until_date=end_date,
         )
         logger.warning(
-            f"МУТ {message.from_user.first_name} {message.from_user.username} {message.from_user.id}\nГрупа {message.chat.title} {message.chat.id}"
+            f"Muted: user={message.from_user.id} ({message.from_user.first_name} {message.from_user.username}) chat={message.chat.id} ({message.chat.title})"
         )
         await fl.send_remote_log(config.help_token, config.root, "MUTE USER", message=message)
         root.stats["total mute"] += 1
 
     except Exception as e:
-        logger.error(
-            f"Помилка {e} при спроби замутити користувача {message.from_user.first_name} {message.from_user.username} {message.from_user.id}\nГрупа {message.chat.title} {message.chat.id}"
-        )
-        await fl.send_remote_log(config.help_token, config.root, "Помилка під час мут користувача", message=message)
+        await fl.send_error_log(f"Mute failed: user={message.from_user.id} ({message.from_user.full_name}) chat={message.chat.id} ({message.chat.title}) sec={sec}: {e}")
+        await fl.send_remote_log(config.help_token, config.root, "Mute user error", message=message)
 
 
 async def delete_user_history(bot, u_id: int):
@@ -129,4 +123,4 @@ async def send_timed_msg(bot, chat_id, text, delay=60):
         await asyncio.sleep(delay)
         await safe_delete(msg_info)
     except Exception as e:
-        logging.error(f"не зміг видалити власне повідомлення{e}")
+        logging.error(f"Failed to delete own timed message: {e}")

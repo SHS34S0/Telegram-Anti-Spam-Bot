@@ -18,14 +18,14 @@ logger = logging.getLogger(__name__)
 async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
     user = reaction.user
     if not user:
-        return  # це може бути анонімний адмін або канал
+        return  # anonymous admin or channel
 
     u_id = user.id
     c_id = reaction.chat.id
     user_full_name = reaction.user.full_name
     fl.ACTIVE_USERS.add(u_id)
     await fl.register_or_update_passport(u_id, user_full_name, user.username)
-    #  Щоб мати можливість видаляти повідомлення вручну де я не є модератором
+    # allow superadmin to delete messages in chats where bot is not admin
     if str(u_id) == str(config.root):
         for react in reaction.new_reaction:
             if getattr(react, "emoji", None) in ("🤡", "👎", "💩"):
@@ -34,9 +34,7 @@ async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
                         chat_id=c_id, message_id=reaction.message_id
                     )
                 except Exception as e:
-                    logger.error(
-                        f"Помилка {e} при спробі видалити повідомлення через реакцію 🤡 від користувача {user_full_name} ({u_id})\nГрупа {reaction.chat.title} ({c_id})"
-                    )
+                    await fl.send_error_log(f"Delete failed (reaction spam): user={u_id} chat={c_id} msg={reaction.message_id}: {e}")
                 return
     # example: {123456: {-100987: {99: (1715000000, [ReactionTypeEmoji(emoji='👍'), ReactionTypeEmoji(emoji='❤️')])}}}
     now = time.time()
@@ -58,7 +56,7 @@ async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
     # ==========================================================
     if await fl.msg_count(u_id, c_id) or already_seen:
         return
-    # Ставить реакції. чи забирає ?
+    # user is adding reactions, not removing
     if not reaction.new_reaction:
         return
     dc_number = await fl.check_dc_number(bot, u_id)
@@ -66,7 +64,7 @@ async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
         await bot.ban_chat_member(chat_id=c_id, user_id=u_id)
         await delete_user_history(bot, u_id)
         logger.warning(
-            f"Заблоковано {user_full_name} {u_id}\nГрупа {reaction.chat.title} {c_id} \nПричина: Reaction Spam"
+            f"Banned {user_full_name} ({u_id}) in {reaction.chat.title} ({c_id}): Reaction Spam"
         )
         await fl.send_remote_log(config.help_token, config.root, "BAN REACTION SPAM", user_id=u_id, user_name=user_full_name, chat_name=reaction.chat.title)
         asyncio.create_task(
@@ -83,7 +81,7 @@ async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
             send_timed_msg(bot, c_id, msg.SpamMessage.spam(user_full_name))
         )
         logger.warning(
-            f"Заблоковано {user_full_name} {u_id}\nГрупа {reaction.chat.title} {c_id}\nПричина: Bad bio"
+            f"Banned {user_full_name} ({u_id}) in {reaction.chat.title} ({c_id}): Bad bio"
         )
         await fl.send_remote_log(config.help_token, config.root, "BAN BAD BIO (reaction)", user_id=u_id, user_name=user_full_name, chat_name=reaction.chat.title)
         return

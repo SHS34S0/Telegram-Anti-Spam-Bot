@@ -171,7 +171,7 @@ async def report_handler(message: Message, bot: Bot):
     try:
         admin_ids = await _get_admins(bot, chat_id)
     except Exception as e:
-        logger.error(f"Cannot get admins for {chat_id}: {e}")
+        await fl.send_error_log(f"Cannot get admin list for chat={chat_id}: {e}")
         return
 
     if reported_user.id in admin_ids:
@@ -272,7 +272,7 @@ async def report_action(callback: CallbackQuery, bot: Bot):
             )
             return
     except Exception as e:
-        logger.error(f"Cannot check admin status in {chat_id}: {e}")
+        await fl.send_error_log(f"Cannot check admin status in {chat_id}: {e}")
         await callback.answer("Не вдалося перевірити права.", show_alert=True)
         return
 
@@ -302,7 +302,7 @@ async def report_action(callback: CallbackQuery, bot: Bot):
                 )
             )
         except Exception as e:
-            logger.error(f"Report ban failed: {e}")
+            await fl.send_error_log(f"Report ban failed: user={user_id} chat={chat_id}: {e}")
             result_text = "❌ Не вдалося заблокувати."
 
     elif action == "report_mute":
@@ -346,7 +346,7 @@ async def report_action(callback: CallbackQuery, bot: Bot):
             await callback.answer(result_text)
             return
         except Exception as e:
-            logger.error(f"Report mute failed: {e}")
+            await fl.send_error_log(f"Report mute failed: user={user_id} chat={chat_id}: {e}")
             result_text = "❌ Не вдалося замутити."
 
     else:  # report_ignore
@@ -382,7 +382,7 @@ async def report_mute_extend(callback: CallbackQuery, bot: Bot):
             )
             return
     except Exception as e:
-        logger.error(f"Cannot check admin status in {chat_id}: {e}")
+        await fl.send_error_log(f"Cannot check admin status in {chat_id}: {e}")
         await callback.answer("Не вдалося перевірити права.", show_alert=True)
         return
 
@@ -420,7 +420,7 @@ async def report_mute_extend(callback: CallbackQuery, bot: Bot):
             )
         )
     except Exception as e:
-        logger.error(f"Report mute extend failed: {e}")
+        await fl.send_error_log(f"Report mute extend failed: user={user_id} chat={chat_id}: {e}")
         result_text = "❌ Не вдалося продовжити мут."
 
     try:
@@ -518,7 +518,7 @@ async def toggle_reports_callback(
             await callback.answer("Ви більше не адмін цього чату.", show_alert=True)
             return
     except Exception as e:
-        logger.error(f"Cannot check admin status in {chat_id}: {e}")
+        await fl.send_error_log(f"Cannot check admin status in {chat_id}: {e}")
         await callback.answer("Не вдалося перевірити права.", show_alert=True)
         return
 

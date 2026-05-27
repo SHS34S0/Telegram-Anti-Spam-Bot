@@ -12,6 +12,7 @@ import aiosqlite
 import aiohttp
 import logging
 import httpx
+import config
 from config import HF_TOKEN, MODEL, API_URL, TIMEOUT
 import messages as msg
 from spam_patterns import BIO_SPAM_RE, BIO_LINK_RE, RUS_CHARS, RUS_WORDS, WEIRD_CHARS_RE
@@ -53,7 +54,7 @@ async def load_banned_users():
 
 async def load_hashes():
     db: aiosqlite.Connection = await db_manager.get_db()
-    PHOTO_HASH.clear()  # Очищаємо перед завантаженням (на всякий випадок)
+    PHOTO_HASH.clear()  # clear before loading (just in case)
     async with db.execute(
         "SELECT hash FROM photo_hash WHERE last_seen > date('now', '-3 months') ORDER BY last_seen DESC"
     ) as cursor:
@@ -113,16 +114,16 @@ def prune_history(history: dict, max_age: float) -> None:
 
 
 ##########################################################################
-# ініціалізація детектора
+# init detector
 try:
     _nude_detector = NudeDetector()
 except Exception as er:
-    logger.error(f"Помилка запуску {er}")
+    logger.error(f"Failed to start NudeDetector: {er}")
     _nude_detector = None
 _nude_semaphore: asyncio.Semaphore | None = None  # created lazily inside the event loop
 # 0.60
 BAN_LIST = {
-    # гола шкіра
+    # exposed skin
     "FEMALE_GENITALIA_EXPOSED",
     "MALE_GENITALIA_EXPOSED",
     "BUTTOCKS_EXPOSED",
@@ -142,7 +143,7 @@ async def check_user_avatar(bot, user_id: int):
     """Check profile photo with NudeNet. Returns True if nudity found, False if clean or no photo.
     Max 2 checks run at the same time (semaphore) to not overload the server."""
     global _nude_semaphore
-    # Якщо детектор не запустився, пропускаємо юзера
+    # if detector failed to start, skip the check
     if _nude_detector is None:
         return False
 
@@ -154,17 +155,17 @@ async def check_user_avatar(bot, user_id: int):
     file_path = f"temp_avatar_{user_id}_{uuid.uuid4().hex[:8]}.jpg"
 
     try:
-        # взяти фото профілю
+        # get profile photo
         photos = await bot.get_user_profile_photos(user_id, limit=1)
 
-        # Якщо фото немає все ок
+        # no photo, skip
         if not photos.total_count:
             return False
 
-        # останнє фото
+        # latest photo
         photo_file_id = photos.photos[0][-1].file_id
 
-        # скачати файл
+        # download file
         file = await bot.get_file(photo_file_id)
         await bot.download_file(file.file_path, file_path)
 
@@ -180,15 +181,15 @@ async def check_user_avatar(bot, user_id: int):
             score = item["score"]
 
             if label in BAN_LIST and score > 0.60:
-                return 100  # БАН
+                return 100  # ban
             if label in MUTE_LIST and score > 0.80:
-                return 50  # МУТ
+                return 50  # mute
 
     except Exception as e:
-        logger.error(f"Помилка перевірки аватара {user_id}: {e}")
+        await send_error_log(f"Avatar check failed for user={user_id}: {e}")
 
     finally:
-        # видалення файлу
+        # delete temp file
         if os.path.exists(file_path):
             os.remove(file_path)
 
@@ -216,7 +217,7 @@ async def register_or_update_passport(user_id, full_name, username) -> bool:
 
 
 @alru_cache(maxsize=1000)
-async def get_chat_settings(c_id):  # перевірка хто є канал чату (повертаємо id)
+async def get_chat_settings(c_id):  # returns settings tuple or None
     db: aiosqlite.Connection = await db_manager.get_db()
     c = await db.cursor()
     await c.execute(
@@ -224,7 +225,7 @@ async def get_chat_settings(c_id):  # перевірка хто є канал ч
         (c_id,),
     )
     respond = await c.fetchone()
-    if respond:  # знайшли канал ід
+    if respond:
         return respond
     return None
 
@@ -240,12 +241,12 @@ def has_weird_chars(text):
 async def msg_count(user_id, channel_id):
     """Return True if user has written at least one message in this chat before."""
     db: aiosqlite.Connection = await db_manager.get_db()
-    c = await db.cursor()  # 1. Створили курсор
-    await c.execute(  # Виконали запит через ЦЕЙ курсор
+    c = await db.cursor()
+    await c.execute(
         "SELECT * FROM chat_stats WHERE user_id = ? AND channel_id = ? AND msg_count > 0",
         (user_id, channel_id),
     )
-    result = await c.fetchone()  # Дістали результат
+    result = await c.fetchone()
     return result is not None
 
 
@@ -260,7 +261,7 @@ def emoji_checker(text):
         total_len = len(text)
 
         if total_len < 25:
-            return 100  # Малі повідомлення не чіпаємо
+            return 100  # short text, skip
 
         clean_count = 0
         for char in text:
@@ -269,20 +270,20 @@ def emoji_checker(text):
 
         ratio = (clean_count * 100) / total_len
 
-        # Якщо повідомлення коротке до 100 символів
+        # short message (< 100 chars)
         if total_len < 100:
-            if ratio >= 60:  # Дозволяємо більше смайлів
-                return 100
-            else:
-                return ratio  # Повертаємо реальний низький бал
-
-        # Якщо повідомлення довге > 100
-        else:
-            if ratio >= 85:  # Вимагаємо чистоти
+            if ratio >= 60:  # allow more emoji
                 return 100
             else:
                 return ratio
-    except TypeError:  # все ок це не текст, а гіф чи ще щось
+
+        # long message (> 100 chars)
+        else:
+            if ratio >= 85:
+                return 100
+            else:
+                return ratio
+    except TypeError:  # not text (gif, sticker, etc.)
         return 100
 
 
@@ -291,7 +292,7 @@ from aiogram import Bot
 
 async def get_channel_owner(bot: Bot, channel_id: int):
     try:
-        # список адмінів
+        # get admin list
         admins = await bot.get_chat_administrators(chat_id=channel_id)
         for admin in admins:
             if admin.status == "creator":
@@ -309,18 +310,18 @@ async def check_user_bio(bot, user_id):
         chat_info = await bot.get_chat(user_id)
         bio = chat_info.bio
         if not bio:
-            return False  # Біо немає - все ок
+            return False  # no bio, skip
         # priority
         if BIO_SPAM_RE.search(bio):
             return 100
         if BIO_LINK_RE.search(bio):
-            return True  # Знайшли сміття
+            return True  # suspicious link found in bio
 
     except Exception as e:
-        logger.error(f"Проблема при отриманні біо {user_id}: {e}")
-    # Якщо не вдалось отримати профіль не банимо
+        await send_error_log(f"Failed to get bio for user={user_id}: {e}")
+    # if profile unavailable, don't ban
 
-    return False  # Все чисто
+    return False  # clean
 
 
 def rus_language(text):
@@ -336,7 +337,7 @@ def rus_language(text):
 
 
 def check_card(text):
-    # Шукаємо 16 цифр, між якими не більше 3 нецифрових символів поспіль.
+    # look for 16 digits with at most 3 non-digit chars between them
     pattern = r"\d(?:\D{0,3}\d){15}"
     for match in re.finditer(pattern, text):
         digits = re.sub(r"\D", "", match.group())
@@ -359,7 +360,7 @@ def luhn_check(card_number):
     return sum_ % 10 == 0
 
 
-# Виносимо важку математику в окрему звичайну функцію
+# heavy math in a plain sync function
 def _calculate_phash(image_bytes):
     return imagehash.phash(Image.open(image_bytes))
 
@@ -394,7 +395,7 @@ async def check_hash(bot, photo):
                 return True
 
     except Exception as e:
-        logger.error(f"Помилка перевірки хешу: {e}")
+        await send_error_log(f"Photo hash check failed (file_id={photo.file_id}): {e}")
     return False
 
 
@@ -422,14 +423,14 @@ async def check_dc_number(bot, u_id):
     Returns 100 (hash match → ban), 1 or 5 (suspicious DC → mute), other DC number, or None (no photo).
     """
     photos = await bot.get_user_profile_photos(u_id, limit=1)
-    # практика показала так буде краще
+    # in practice this gives better results
     if photos.total_count == 0:
         await asyncio.sleep(5)
         photos = await bot.get_user_profile_photos(u_id, limit=1)
 
     if photos.total_count > 0:
         photo = photos.photos[0][-1]
-        ##### Тут треба звіряти хеш іншою функцією.
+        # hash is checked via check_hash called above
         if await check_hash(bot, photo):
             return 100
         suffix = photo.file_unique_id[-3:]
@@ -445,6 +446,17 @@ def is_good_mention(entities, message):
             if mention_text.lower() == "@admin":
                 return True
     return False
+
+
+async def send_error_log(text: str):
+    logger.error(text)
+    url = f"https://api.telegram.org/bot{config.help_token}/sendMessage"
+    payload = {"chat_id": config.error_chat_id, "text": f"🔴 <code>{text[:4000]}</code>", "parse_mode": "HTML"}
+    try:
+        async with aiohttp.ClientSession() as session:
+            await session.post(url, json=payload)
+    except Exception as e:
+        logging.error(f"Failed to send message to error chat: {e}")
 
 
 async def send_remote_log(token, admin_id, action, *, message=None, user_id=None, user_name=None, chat_name=None):
@@ -501,22 +513,22 @@ async def is_spam(message: str) -> bool:
                 API_URL, headers=headers, json=body, timeout=TIMEOUT
             )
             if not response.is_success:
-                logger.error(f"AI API error {response.status_code}: {response.text}")
+                await send_error_log(f"AI API error {response.status_code}: {response.text}")
                 return False
             data = response.json()
             answer = data["choices"][0]["message"]["content"].strip().upper()
             return "SPAM" in answer
         except Exception as e:
-            logger.error(f"Помилка при спробі аналізувати повідомлення AI {e}: {message[:100]!r}")
+            await send_error_log(f"AI analysis failed: {e}: {message[:100]!r}")
             return False
 
 
 def generate_message_link(message):
     if message.chat.username:
-        # Публічні чати
+        # public chats
         return f"https://t.me/{message.chat.username}/{message.message_id}"
     else:
-        # Закриті чати та супергрупи
+        # private chats and supergroups
         clean_chat_id = str(message.chat.id).replace("-100", "", 1)
         return f"https://t.me/c/{clean_chat_id}/{message.message_id}"
 
@@ -552,7 +564,7 @@ async def change_user_status(user_id, status: int):
         )
         await db.commit()
     except Exception as e:
-        logger.error(f"Проблема при зміні статуса користувача {user_id}\n{e}")
+        await send_error_log(f"Failed to update user status for user={user_id}: {e}")
 
 
 async def get_user_lifespan(user_id, chat_id):
