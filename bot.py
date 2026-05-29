@@ -83,14 +83,13 @@ async def echo_handler(message: Message, bot: Bot) -> None:
 
     if u_id in fl.GLOBAL_BANNED:
         await utils.safe_delete(message)
-        await utils.safe_ban(message, u_id)
+        await utils.safe_ban(bot, c_id, u_id, reason="global ban")
         asyncio.create_task(
             utils.send_timed_msg(bot, c_id, msg.SpamMessage.spam(user_full_name))
         )
         logger.warning(
             f"User {u_id} banned in {c_id} — was already in global blacklist"
         )
-        root.stats["global ban"] += 1
         return
     if settings:
         (
@@ -116,11 +115,10 @@ async def echo_handler(message: Message, bot: Bot) -> None:
         # check for spam Unicode chars
         if text and fl.has_weird_chars(text):
             await utils.safe_delete(message)
-            await utils.safe_ban(message, u_id)
+            await utils.safe_ban(bot, c_id, u_id, reason="bad chars")
             asyncio.create_task(
                 utils.send_timed_msg(bot, c_id, msg.SpamMessage.spam(user_full_name))
             )
-            root.stats["bad chars"] += 1
             return
         if text and card_number == 1 and fl.check_card(text):
             try:
@@ -183,13 +181,12 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     f"emoji checker\n\n{(text or 'Медіа')[:200]}",
                 )
                 # mute
-                await utils.safe_mute(message, u_id)
+                await utils.safe_mute(message, u_id, reason="emoji checker")
                 asyncio.create_task(
                     utils.send_timed_msg(
                         bot, c_id, msg.SpamMessage.emoji_spam(user_full_name)
                     )
                 )
-                root.stats["emoji checker"] += 1
                 return
         if stop_links == 1:
             bad_types = {"mention", "url", "text_link"}
@@ -263,8 +260,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
             dc_number = await fl.check_dc_number(bot, u_id)
             if dc_number == 100:
                 await utils.safe_delete(message)
-                await utils.safe_ban(message, u_id)
-                root.stats["found hash"] += 1
+                await utils.safe_ban(bot, c_id, u_id, reason="found hash")
                 fl.GLOBAL_BANNED.add(int(u_id))
                 await utils.delete_user_history(bot, u_id)
                 # status 1 is ban
@@ -277,7 +273,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                 return
             elif dc_number in [1, 5] and not message.from_user.is_bot:
                 await utils.safe_delete(message)
-                await utils.safe_mute(message, u_id)
+                await utils.safe_mute(message, u_id, reason="bad dc")
                 await root.user_info(
                     bot,
                     c_id,
@@ -291,13 +287,12 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                         bot, c_id, msg.SpamMessage.mute(user_full_name)
                     )
                 )
-                root.stats["bad dc"] += 1
                 return
             bio = await fl.check_user_bio(bot, u_id)
             if bio:
                 if bio == 100:
                     await utils.safe_delete(message)
-                    await utils.safe_ban(message, u_id)
+                    await utils.safe_ban(bot, c_id, u_id, reason="bad bio")
                     asyncio.create_task(
                         utils.send_timed_msg(
                             bot, c_id, msg.SpamMessage.spam(user_full_name)
@@ -305,7 +300,6 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     )
                     fl.GLOBAL_BANNED.add(int(u_id))
                     await utils.delete_user_history(bot, u_id)
-                    root.stats["bad bio"] += 1
                     return
                 else:  # notify admin for manual review
                     chat_info = await bot.get_chat(u_id)
@@ -332,7 +326,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
             if u_id > 7700000000:
                 label = "ПРЕМІУМ AI" if message.from_user.is_premium else "РОБОТА AI"
                 if text and await fl.is_spam(text):
-                    await utils.safe_ban(message, u_id)
+                    await utils.safe_ban(bot, c_id, u_id, reason="premium work")
                     await utils.safe_delete(message)
                     asyncio.create_task(
                         utils.send_timed_msg(
@@ -351,7 +345,6 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     await utils.delete_user_history(bot, u_id)
                     # status 1 is ban
                     await fl.change_user_status(int(u_id), 1)
-                    root.stats["premium work"] += 1
                     return
             # remove this block after real tests
             fl.PASSPORT_HASHES.add(passport_hash)

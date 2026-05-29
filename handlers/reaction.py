@@ -1,13 +1,14 @@
 import asyncio
 import time
 
-from aiogram import Router, Bot
 import logging
+
+from aiogram import Router, Bot
 from aiogram.types import MessageReactionUpdated
 import config
 import filters as fl
 import messages as msg
-from utils import send_timed_msg, delete_user_history
+from utils import send_timed_msg, delete_user_history, safe_ban
 from handlers import root
 
 message_reaction = Router()
@@ -61,12 +62,8 @@ async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
         return
     dc_number = await fl.check_dc_number(bot, u_id)
     if dc_number == 100 or u_id in fl.GLOBAL_BANNED:
-        await bot.ban_chat_member(chat_id=c_id, user_id=u_id)
+        await safe_ban(bot, c_id, u_id, reason="reaction ban")
         await delete_user_history(bot, u_id)
-        logger.warning(
-            f"Banned {user_full_name} ({u_id}) in {reaction.chat.title} ({c_id}): Reaction Spam"
-        )
-        await fl.send_remote_log(config.help_token, config.root, "BAN REACTION SPAM", user_id=u_id, user_name=user_full_name, chat_name=reaction.chat.title)
         asyncio.create_task(
             send_timed_msg(bot, c_id, msg.SpamMessage.reaction_spam(user_full_name))
         )
@@ -74,16 +71,12 @@ async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
     chat_name = reaction.chat.title or str(c_id)
     bio = await fl.check_user_bio(bot, u_id)
     if bio == 100:
-        await bot.ban_chat_member(chat_id=c_id, user_id=u_id)
+        await safe_ban(bot, c_id, u_id, reason="reaction ban")
         fl.GLOBAL_BANNED.add(u_id)
         await delete_user_history(bot, u_id)
         asyncio.create_task(
             send_timed_msg(bot, c_id, msg.SpamMessage.reaction_spam(user_full_name))
         )
-        logger.warning(
-            f"Banned {user_full_name} ({u_id}) in {reaction.chat.title} ({c_id}): Bad bio"
-        )
-        await fl.send_remote_log(config.help_token, config.root, "BAN BAD BIO (reaction)", user_id=u_id, user_name=user_full_name, chat_name=reaction.chat.title)
         return
     if bio:
         chat_info = await bot.get_chat(u_id)

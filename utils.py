@@ -31,28 +31,26 @@ async def safe_delete(message):
         await fl.send_remote_log(config.help_token, config.root, "Delete message error", message=message)
 
 
-async def safe_ban(message, u_id, sec=0):
+async def safe_ban(bot, chat_id, user_id, sec=0, reason: str | None = None):
     """Ban user from the chat. If sec > 0, ban is temporary (lifted after that many seconds)."""
     try:
         if sec > 0:
-            # temporary ban
             end_date = int(time.time()) + sec
-            await message.chat.ban(user_id=u_id, until_date=end_date)
+            await bot.ban_chat_member(chat_id=chat_id, user_id=user_id, until_date=end_date)
         else:
-            # permanent ban
-            await message.chat.ban(user_id=u_id)
-        logger.warning(
-            f"Banned: user={message.from_user.id} ({message.from_user.first_name} {message.from_user.username}) chat={message.chat.id} ({message.chat.title})"
-        )
-        await fl.send_remote_log(config.help_token, config.root, "BAN USER", message=message)
+            await bot.ban_chat_member(chat_id=chat_id, user_id=user_id)
+        logger.warning(f"Banned: user={user_id} chat={chat_id} reason={reason}")
+        action = f"BAN USER ({reason})" if reason else "BAN USER"
+        await fl.send_remote_log(config.help_token, config.root, action, user_id=user_id, chat_name=str(chat_id))
         root.stats["total ban"] += 1
+        if reason:
+            root.stats[reason] += 1
     except Exception as e:
-        # catch errors (e.g. bot is not admin)
-        await fl.send_error_log(f"Ban failed: user={message.from_user.id} ({message.from_user.full_name}) chat={message.chat.id} ({message.chat.title}) sec={sec}: {e}")
-        await fl.send_remote_log(config.help_token, config.root, "Ban user error", message=message)
+        await fl.send_error_log(f"Ban failed: user={user_id} chat={chat_id} sec={sec}: {e}")
+        await fl.send_remote_log(config.help_token, config.root, "Ban user error", user_id=user_id, chat_name=str(chat_id))
 
 
-async def safe_mute(message, u_id, sec=0):
+async def safe_mute(message, u_id, sec=0, reason: str | None = None):
     """Restrict user so they cannot send messages. sec=0 means until manually lifted."""
     try:
         end_date = int(time.time()) + sec
@@ -68,6 +66,8 @@ async def safe_mute(message, u_id, sec=0):
         )
         await fl.send_remote_log(config.help_token, config.root, "MUTE USER", message=message)
         root.stats["total mute"] += 1
+        if reason:
+            root.stats[reason] += 1
 
     except Exception as e:
         await fl.send_error_log(f"Mute failed: user={message.from_user.id} ({message.from_user.full_name}) chat={message.chat.id} ({message.chat.title}) sec={sec}: {e}")

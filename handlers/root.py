@@ -331,13 +331,15 @@ async def root_info(message: Message, bot: Bot):
             ci_chat = fl.get_chat_settings.cache_info()
             ci_msg = fl.msg_count.cache_info()
             ci_dc = fl.check_dc_number.cache_info()
+            ci_spam = fl.is_spam.cache_info()
             await bot.send_message(
                 chat_id=str(config.root),
                 text=(
                     f"💾 <b>Кеш (alru_cache):</b>\n\n"
                     f"  chat_settings: <b>{ci_chat.currsize}</b> / {ci_chat.maxsize} зап. | ⚡ <b>{_hit_rate(ci_chat)}</b> ({ci_chat.hits}↑ {ci_chat.misses}↓)\n"
                     f"  msg_count: <b>{ci_msg.currsize}</b> / {ci_msg.maxsize} зап. | ⚡ <b>{_hit_rate(ci_msg)}</b> ({ci_msg.hits}↑ {ci_msg.misses}↓)\n"
-                    f"  check_dc: <b>{ci_dc.currsize}</b> / {ci_dc.maxsize} зап. | ⚡ <b>{_hit_rate(ci_dc)}</b> ({ci_dc.hits}↑ {ci_dc.misses}↓)"
+                    f"  check_dc: <b>{ci_dc.currsize}</b> / {ci_dc.maxsize} зап. | ⚡ <b>{_hit_rate(ci_dc)}</b> ({ci_dc.hits}↑ {ci_dc.misses}↓)\n"
+                    f"  is_spam: <b>{ci_spam.currsize}</b> / {ci_spam.maxsize} зап. | ⚡ <b>{_hit_rate(ci_spam)}</b> ({ci_spam.hits}↑ {ci_spam.misses}↓)"
                 ),
                 parse_mode="HTML",
             )
@@ -392,7 +394,8 @@ async def root_info(message: Message, bot: Bot):
                     f"💾 <b>Кеш (alru_cache):</b>\n"
                     f"  msg_count: <b>{fl.msg_count.cache_info().currsize}</b> зап. — {_format_bytes(asizeof.asizeof(getattr(fl.msg_count, '_LRUCacheWrapper__cache', {})))}\n"
                     f"  chat_settings: <b>{fl.get_chat_settings.cache_info().currsize}</b> зап. — {_format_bytes(asizeof.asizeof(getattr(fl.get_chat_settings, '_LRUCacheWrapper__cache', {})))}\n"
-                    f"  check_dc: <b>{fl.check_dc_number.cache_info().currsize}</b> зап. — {_format_bytes(asizeof.asizeof(getattr(fl.check_dc_number, '_LRUCacheWrapper__cache', {})))}"
+                    f"  check_dc: <b>{fl.check_dc_number.cache_info().currsize}</b> зап. — {_format_bytes(asizeof.asizeof(getattr(fl.check_dc_number, '_LRUCacheWrapper__cache', {})))}\n"
+                    f"  is_spam: <b>{fl.is_spam.cache_info().currsize}</b> зап. — {_format_bytes(asizeof.asizeof(getattr(fl.is_spam, '_LRUCacheWrapper__cache', {})))}"
                 ),
                 parse_mode="HTML",
             )
@@ -416,7 +419,8 @@ async def root_info(message: Message, bot: Bot):
                     f"  Хеш фото: <b>{stats['found hash']}</b>\n"
                     f"  Поганий DC: <b>{stats['bad dc']}</b>\n"
                     f"  Погане біо: <b>{stats['bad bio']}</b>\n"
-                    f"  Преміум AI: <b>{stats['premium work']}</b>\n\n"
+                    f"  Преміум AI: <b>{stats['premium work']}</b>\n"
+                    f"  Реакція: <b>{stats['reaction ban']}</b>\n\n"
                     f"🤖 <b>AI (is_spam):</b> запитів: <b>{fl.is_spam.cache_info().misses}</b>, з кешу: <b>{fl.is_spam.cache_info().hits}</b>"
                 ),
                 parse_mode="HTML",
