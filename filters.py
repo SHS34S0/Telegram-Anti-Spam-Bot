@@ -27,8 +27,7 @@ with open("dc.json", "r", encoding="utf-8") as f:
 ########################################################
 
 
-THRESHOLD = 5
-PHOTO_HASH = {}  # type: ignore[var-annotated]
+PHOTO_HASH: set = set()
 LINKS_HISTORY = {}
 GLOBAL_BANNED = set()
 REACTION_HISTORY = {}
@@ -56,12 +55,12 @@ async def load_hashes():
     db: aiosqlite.Connection = await db_manager.get_db()
     PHOTO_HASH.clear()  # clear before loading (just in case)
     async with db.execute(
-        "SELECT hash FROM photo_hash WHERE last_seen > date('now', '-3 months') ORDER BY last_seen DESC"
+        "SELECT hash FROM photo_hash WHERE last_seen > date('now', '-6 months')"
     ) as cursor:
         rows = await cursor.fetchall()
         for row in rows:
             hash_text = row[0]
-            PHOTO_HASH[imagehash.hex_to_hash(hash_text)] = True
+            PHOTO_HASH.add(imagehash.hex_to_hash(hash_text))
     logger.warning(f"Loaded {len(PHOTO_HASH)} photo hashes")
 
 
@@ -367,9 +366,7 @@ def _calculate_phash(image_bytes):
 
 # -------------------------------------------
 async def check_hash(bot, photo):
-    """Download photo and compare its perceptual hash with known spam hashes.
-    Returns True if difference is 5 bits or less (same image after resize/recompress).
-    """
+    """Download photo and check its perceptual hash against known spam hashes (exact match)."""
     try:
         file = await bot.get_file(photo.file_id)
 
@@ -380,19 +377,18 @@ async def check_hash(bot, photo):
         loop = asyncio.get_running_loop()
         new_hash = await loop.run_in_executor(None, _calculate_phash, photo_bytes)
 
-        for saved_hash in PHOTO_HASH.keys():
-            if new_hash - saved_hash <= THRESHOLD:
-                logger.warning(f"HASH match: saved={saved_hash} distance={new_hash - saved_hash}")
-                db = await db_manager.get_db()
-                await db.execute(
-                    """
-                    INSERT INTO photo_hash (hash, last_seen) VALUES (?, CURRENT_TIMESTAMP)
-                    ON CONFLICT(hash) DO UPDATE SET last_seen = CURRENT_TIMESTAMP
-                    """,
-                    (str(saved_hash),),
-                )
-                await db.commit()
-                return True
+        if new_hash in PHOTO_HASH:
+            logger.warning(f"HASH match: {new_hash}")
+            db = await db_manager.get_db()
+            await db.execute(
+                """
+                INSERT INTO photo_hash (hash, last_seen) VALUES (?, CURRENT_TIMESTAMP)
+                ON CONFLICT(hash) DO UPDATE SET last_seen = CURRENT_TIMESTAMP
+                """,
+                (str(new_hash),),
+            )
+            await db.commit()
+            return True
 
     except Exception as e:
         await send_error_log(f"Photo hash check failed (file_id={photo.file_id}): {e}")

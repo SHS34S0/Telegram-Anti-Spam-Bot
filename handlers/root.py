@@ -477,7 +477,7 @@ async def admin_settings(callback: CallbackQuery, bot: Bot):
 
         try:
             new_hash_obj = imagehash.hex_to_hash(hash_value)
-            fl.PHOTO_HASH[new_hash_obj] = True
+            fl.PHOTO_HASH.add(new_hash_obj)
             # clear user cache for this session
             fl.check_dc_number.cache_invalidate(bot, user_to_clear)
             await callback.answer(
