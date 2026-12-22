@@ -422,8 +422,22 @@ async def root_info(message: Message, bot: Bot):
                     else str(c_id)
                 )
                 chat_name = chat[1]
+                # bot status in this chat (from BOT_IS_ADMIN / BOT_RIGHTS)
+                rights = fl.BOT_RIGHTS.get(c_id)
+                if fl.BOT_IS_ADMIN.get(c_id) is False:
+                    status = "🚫 не адмін"
+                elif rights is None:
+                    status = "❔"  # not checked yet or check failed
+                elif not rights["delete"] and not rights["ban"]:
+                    status = "⚠️ без права видаляти і банити"
+                elif not rights["ban"]:
+                    status = "⚠️ без права банити"
+                elif not rights["delete"]:
+                    status = "⚠️ без права видаляти"
+                else:
+                    status = "✅ всі права"
                 chats_text += (
-                    f'{index} <a href="https://t.me/c/{clean_c_id}">{chat_name}</a>\n'
+                    f'{index} <a href="https://t.me/c/{clean_c_id}">{chat_name}</a> — {status}\n'
                 )
             await bot.send_message(
                 chat_id=str(config.root),
