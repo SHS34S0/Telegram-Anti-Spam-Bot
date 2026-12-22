@@ -123,7 +123,8 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                 utils.send_timed_msg(bot, c_id, msg.SpamMessage.spam(user_full_name))
             )
             return
-        if text and card_number == 1 and fl.check_card(text):
+        # get_chat_member below needs admin rights — skip the filter if bot is not admin here
+        if text and card_number == 1 and fl.bot_is_admin(c_id) and fl.check_card(text):
             try:
                 member_chat = await bot.get_chat_member(
                     chat_id=c_id, user_id=message.from_user.id
@@ -191,7 +192,8 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     )
                 )
                 return
-        if stop_links == 1:
+        # get_chat_member below needs admin rights — skip the filter if bot is not admin here
+        if stop_links == 1 and fl.bot_is_admin(c_id):
             bad_types = {"mention", "url", "text_link"}
             if entities and any(e.type in bad_types for e in entities):
                 try:
