@@ -39,6 +39,7 @@ PASSPORT_HASHES: set[int] = (
     set()
 )  # hashes of (user_id, name, username) to skip unchanged passports
 ACTIVE_USERS: set[int] = set()  # user_ids active since last flush
+BOT_IS_ADMIN: dict[int, bool] = {}  # {chat_id: is bot admin}, checked once per chat after restart
 
 
 async def load_banned_users():
@@ -575,3 +576,34 @@ async def get_user_lifespan(user_id, chat_id):
     if seconds:
         return seconds[1]
     return None
+
+
+async def save_bot_admin_status(chat_id, is_admin: bool):
+    """Remember whether the bot is admin in this chat (memory + chat_links.bot_is_admin)."""
+    BOT_IS_ADMIN[chat_id] = is_admin
+    db: aiosqlite.Connection = await db_manager.get_db()
+    try:
+        await db.execute(
+            "UPDATE chat_links SET bot_is_admin = ? WHERE chat_id = ?",
+            (int(is_admin), chat_id),
+        )
+        await db.commit()
+    except Exception as e:
+        await send_error_log(f"Failed to save bot admin status for chat={chat_id}: {e}")
+
+
+async def check_bot_admin(bot, chat_id):
+    """Ask Telegram if the bot is admin in this chat and save the answer."""
+    try:
+        member = await bot.get_chat_member(chat_id, bot.id)
+    except Exception as e:
+        await send_error_log(f"Failed to check bot admin status in chat={chat_id}: {e}")
+        BOT_IS_ADMIN[chat_id] = True  # unknown — keep old behavior, don't ask again
+        return
+    is_admin = member.status in ("administrator", "creator")
+    await save_bot_admin_status(chat_id, is_admin)
+
+
+def bot_is_admin(chat_id) -> bool:
+    """True if bot is admin in this chat, or if status is not known yet."""
+    return BOT_IS_ADMIN.get(chat_id, True)

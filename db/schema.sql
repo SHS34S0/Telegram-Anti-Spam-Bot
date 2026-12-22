@@ -40,7 +40,8 @@ CREATE TABLE "chat_links"
     "stop_links"    INTEGER DEFAULT 1 CHECK ("stop_links" IN (0, 1)),
     "card_number"   INTEGER DEFAULT 1 CHECK ("card_number" IN (0, 1)),
     "emoji_checker" INTEGER DEFAULT 0 CHECK ("emoji_checker" IN (0, 1)),
-    "reaction_spam" INTEGER DEFAULT 1 CHECK ("reaction_spam" IN (0, 1))
+    "reaction_spam" INTEGER DEFAULT 1 CHECK ("reaction_spam" IN (0, 1)),
+    "bot_is_admin"  INTEGER DEFAULT 1 CHECK ("bot_is_admin" IN (0, 1))
 );
 
 CREATE TABLE "photo_hash"

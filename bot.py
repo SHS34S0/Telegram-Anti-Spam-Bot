@@ -73,6 +73,9 @@ async def echo_handler(message: Message, bot: Bot) -> None:
         fl.MSG_HISTORY[u_id][c_id] = {}
     chat_name = message.chat.title or "Особисті повідомлення"
     settings = await fl.get_chat_settings(c_id)
+    # first message in this chat since restart — check if bot is still admin here
+    if c_id not in fl.BOT_IS_ADMIN:
+        await fl.check_bot_admin(bot, c_id)
     # caption is used when media has a text under it (photo, video, etc.)
     text = message.text or message.caption
     fl.MSG_HISTORY[u_id][c_id][message.message_id] = (time.time(), text[:200] if text else f"[{fl.massage_type_check(message)}]")
@@ -409,6 +412,7 @@ async def main() -> None:
                 "message",
                 "edited_message",
                 "chat_member",
+                "my_chat_member",
                 "callback_query",
                 "message_reaction",
             ],

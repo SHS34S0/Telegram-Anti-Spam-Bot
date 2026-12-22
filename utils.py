@@ -14,6 +14,8 @@ logger = logging.getLogger(__name__)
 
 async def safe_delete(message):
     """Delete a message and send a remote log to the superadmin. Ignores 'already deleted' errors."""
+    if not fl.bot_is_admin(message.chat.id):
+        return
     try:
         await message.delete()
         logger.warning(
@@ -33,6 +35,8 @@ async def safe_delete(message):
 
 async def safe_ban(bot, chat_id, user_id, sec=0, reason: str | None = None):
     """Ban user from the chat. If sec > 0, ban is temporary (lifted after that many seconds)."""
+    if not fl.bot_is_admin(chat_id):
+        return
     try:
         if sec > 0:
             end_date = int(time.time()) + sec
@@ -52,6 +56,8 @@ async def safe_ban(bot, chat_id, user_id, sec=0, reason: str | None = None):
 
 async def safe_mute(message, u_id, sec=0, reason: str | None = None):
     """Restrict user so they cannot send messages. sec=0 means until manually lifted."""
+    if not fl.bot_is_admin(message.chat.id):
+        return
     try:
         end_date = int(time.time()) + sec
 
@@ -118,6 +124,8 @@ async def delete_user_history(bot, u_id: int):
 
 async def send_timed_msg(bot, chat_id, text, delay=60):
     """Send a message to the chat and auto-delete it after `delay` seconds (default 60s)."""
+    if not fl.bot_is_admin(chat_id):
+        return
     try:
         msg_info = await bot.send_message(chat_id=chat_id, text=text)
         await asyncio.sleep(delay)

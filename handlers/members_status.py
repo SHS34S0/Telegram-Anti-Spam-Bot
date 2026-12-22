@@ -12,6 +12,19 @@ status_members = Router()
 logger = logging.getLogger(__name__)
 
 
+@status_members.my_chat_member()
+async def bot_status_changed(event: ChatMemberUpdated):
+    """Bot's own rights changed in a chat (admin added or removed)."""
+    if event.chat.type not in ("group", "supergroup"):
+        return
+    new_status = event.new_chat_member.status
+    is_admin = new_status in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR)
+    await fl.save_bot_admin_status(event.chat.id, is_admin)
+    logger.warning(
+        f"Bot status changed in {event.chat.title} ({event.chat.id}): {new_status}, admin={is_admin}"
+    )
+
+
 @status_members.chat_member()
 async def track_manual_bans(event: ChatMemberUpdated, bot: Bot):
     db = await db_manager.get_db()
