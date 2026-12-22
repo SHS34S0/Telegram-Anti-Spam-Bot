@@ -327,9 +327,8 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     chat_name,
                     f"Фото\n⛔️⛔️⛔️⛔️⛔️⛔️\n{fl.generate_message_link(message)}\n\n{(text or '')[:200]}",
                 )
-            # test: check all new users with high ID, not only premium
+            # AI check for all new users with high ID (fresh accounts)
             if u_id > 7700000000:
-                label = "ПРЕМІУМ AI" if message.from_user.is_premium else "РОБОТА AI"
                 if text and await fl.is_spam(text):
                     await utils.safe_ban(bot, c_id, u_id, reason="premium work")
                     await utils.safe_delete(message)
@@ -344,7 +343,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                         u_id,
                         user_full_name,
                         chat_name,
-                        f"{label}\n🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
+                        f"РОБОТА AI\n🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
                     )
                     fl.GLOBAL_BANNED.add(int(u_id))
                     await utils.delete_user_history(bot, u_id)
