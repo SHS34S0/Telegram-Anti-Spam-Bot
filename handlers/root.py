@@ -469,6 +469,9 @@ async def root_info(message: Message, bot: Bot):
                 parse_mode="HTML",
             )
         if message.text and message.text.lower() in ["stats", "stat", "statistics"]:
+            # deletions for chat rules (links, card numbers) vs everything else
+            rules_deleted = stats["stop links"] + stats["card numbers"]
+            spam_deleted = max(stats["total delete messages"] - rules_deleted, 0)
             await bot.send_message(
                 chat_id=str(config.root),
                 text=(
@@ -477,7 +480,9 @@ async def root_info(message: Message, bot: Bot):
                     f"🚫 <b>Дії:</b>\n"
                     f"  Банів: <b>{stats['total ban']}</b>\n"
                     f"  Мутів: <b>{stats['total mute']}</b>\n"
-                    f"  Видалено повідомлень: <b>{stats['total delete messages']}</b>\n\n"
+                    f"  Видалено повідомлень: <b>{stats['total delete messages']}</b>\n"
+                    f"     з них правила чату (посилання, картки): <b>{rules_deleted}</b>\n"
+                    f"     спам: <b>{spam_deleted}</b>\n\n"
                     f"🔍 <b>Причини спрацювання:</b>\n"
                     f"  Глобальний чорний список: <b>{stats['global ban']}</b>\n"
                     f"  Підозрілі символи: <b>{stats['bad chars']}</b>\n"

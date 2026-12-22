@@ -24,7 +24,7 @@ async def safe_delete(message):
 
         if not message.from_user.is_bot:
             await fl.send_remote_log(config.help_token, config.root, "DELETE MESSAGE", message=message)
-        root.stats["total delete messages"] += 1
+            root.stats["total delete messages"] += 1
     except TelegramBadRequest as e:
         # Message was already deleted by admin or expired — not a real error
         logger.warning(f"Message already gone, skipping delete: {e}")
