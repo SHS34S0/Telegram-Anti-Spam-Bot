@@ -269,7 +269,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                 fl.GLOBAL_BANNED.add(int(u_id))
                 await utils.delete_user_history(bot, u_id)
                 # status 1 is ban
-                await fl.change_user_status(int(u_id), 1)
+                await fl.change_user_status(int(u_id), 1, f"хеш спам-аватарки ({chat_name})")
                 asyncio.create_task(
                     utils.send_timed_msg(
                         bot, c_id, msg.SpamMessage.spam_18(user_full_name)
@@ -349,7 +349,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     fl.GLOBAL_BANNED.add(int(u_id))
                     await utils.delete_user_history(bot, u_id)
                     # status 1 is ban
-                    await fl.change_user_status(int(u_id), 1)
+                    await fl.change_user_status(int(u_id), 1, f"AI ({chat_name})")
                     return
             # remove this block after real tests
             fl.PASSPORT_HASHES.add(passport_hash)

@@ -4,7 +4,9 @@ CREATE TABLE "users_global"
     "name"      TEXT,
     "username"  TEXT,
     "status"    INTEGER   DEFAULT 0 CHECK ("status" IN (0, 1)),
-    "last_seen" TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    "last_seen" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    "ban_reason" TEXT,
+    "ban_date"  TIMESTAMP
 
 );
 

@@ -549,17 +549,20 @@ def count_links(user_id, chat_id):
     return False
 
 
-async def change_user_status(user_id, status: int):
-    """Status 1 is ban or 0 unban"""
+async def change_user_status(user_id, status: int, reason: str | None = None):
+    """Status 1 is ban or 0 unban. On ban, save reason and date; on unban, clear them."""
     db: aiosqlite.Connection = await db_manager.get_db()
     try:
-        await db.execute(
-            "UPDATE users_global SET status = ? WHERE user_id = ?",
-            (
-                status,
-                user_id,
-            ),
-        )
+        if status == 1:
+            await db.execute(
+                "UPDATE users_global SET status = 1, ban_reason = ?, ban_date = CURRENT_TIMESTAMP WHERE user_id = ?",
+                (reason, user_id),
+            )
+        else:
+            await db.execute(
+                "UPDATE users_global SET status = 0, ban_reason = NULL, ban_date = NULL WHERE user_id = ?",
+                (user_id,),
+            )
         await db.commit()
     except Exception as e:
         await send_error_log(f"Failed to update user status for user={user_id}: {e}")

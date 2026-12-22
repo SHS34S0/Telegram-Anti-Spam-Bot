@@ -307,13 +307,13 @@ async def build_user_card(user_id: int):
     db = await db_manager.get_db()
 
     cursor = await db.execute(
-        "SELECT name, username, status, last_seen FROM users_global WHERE user_id = ?",
+        "SELECT name, username, status, last_seen, ban_reason, ban_date FROM users_global WHERE user_id = ?",
         (user_id,),
     )
     user = await cursor.fetchone()
     if not user:
         return f"🤷 Користувача <code>{user_id}</code> немає в базі", None
-    name, username, status, last_seen = user
+    name, username, status, last_seen, ban_reason, ban_date = user
 
     cursor = await db.execute(
         "SELECT old_name, old_username FROM name_history WHERE user_id = ? ORDER BY change_date DESC LIMIT 5",
@@ -336,7 +336,8 @@ async def build_user_card(user_id: int):
     text += f"Остання активність: {last_seen}\n\n"
 
     if status == 1:
-        text += "Чорний список (база): 🚫 так\n"
+        text += f"Чорний список (база): 🚫 так, з {ban_date or 'невідомо'}\n"
+        text += f"Причина: {ban_reason or 'невідома (бан до 22.12.2026)'}\n"
     else:
         text += "Чорний список (база): ✅ ні\n"
     in_memory = "так" if user_id in fl.GLOBAL_BANNED else "ні"
@@ -515,7 +516,7 @@ async def admin_settings(callback: CallbackQuery, bot: Bot):
         fl.GLOBAL_BANNED.add(int(value))
         await utils.delete_user_history(bot, int(value))
         # status 1 is ban
-        await fl.change_user_status(int(value), 1)
+        await fl.change_user_status(int(value), 1, "кнопка Bot (root)")
         await callback.answer(f"✅ Додано в чорний список", show_alert=True)
     elif result in ("unblock", "skip_suspect"):
         fl.GLOBAL_BANNED.discard(int(value))
@@ -584,7 +585,7 @@ async def user_card_buttons(callback: CallbackQuery, bot: Bot):
             result = f"❌ Не вдалося розбанити: {e}"
     elif action == "uc_gadd":
         fl.GLOBAL_BANNED.add(user_id)
-        await fl.change_user_status(user_id, 1)
+        await fl.change_user_status(user_id, 1, "Global + (root)")
         result = "🚫 Додано в глобальний чорний список"
     elif action == "uc_massban":
         # runs in background: ~0.9 s per chat, takes a few minutes
