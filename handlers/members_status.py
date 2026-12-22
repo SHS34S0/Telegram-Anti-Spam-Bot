@@ -17,11 +17,10 @@ async def bot_status_changed(event: ChatMemberUpdated):
     """Bot's own rights changed in a chat (admin added or removed)."""
     if event.chat.type not in ("group", "supergroup"):
         return
-    new_status = event.new_chat_member.status
-    is_admin = new_status in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR)
-    await fl.save_bot_admin_status(event.chat.id, is_admin)
+    await fl.remember_bot_member(event.chat.id, event.new_chat_member)
     logger.warning(
-        f"Bot status changed in {event.chat.title} ({event.chat.id}): {new_status}, admin={is_admin}"
+        f"Bot status changed in {event.chat.title} ({event.chat.id}): "
+        f"{event.new_chat_member.status}, rights={fl.BOT_RIGHTS.get(event.chat.id)}"
     )
 
 

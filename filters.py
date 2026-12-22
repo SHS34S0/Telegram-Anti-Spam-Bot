@@ -40,6 +40,7 @@ PASSPORT_HASHES: set[int] = (
 )  # hashes of (user_id, name, username) to skip unchanged passports
 ACTIVE_USERS: set[int] = set()  # user_ids active since last flush
 BOT_IS_ADMIN: dict[int, bool] = {}  # {chat_id: is bot admin}, checked once per chat after restart
+BOT_RIGHTS: dict[int, dict] = {}  # {chat_id: {"delete": bool, "ban": bool}}, only chats where bot is admin
 
 
 async def load_banned_users():
@@ -603,7 +604,20 @@ async def check_bot_admin(bot, chat_id):
         await send_error_log(f"Failed to check bot admin status in chat={chat_id}: {e}")
         BOT_IS_ADMIN[chat_id] = True  # unknown — keep old behavior, don't ask again
         return
+    await remember_bot_member(chat_id, member)
+
+
+async def remember_bot_member(chat_id, member):
+    """Save bot status and its delete/ban rights in this chat (member = bot's ChatMember)."""
     is_admin = member.status in ("administrator", "creator")
+    if is_admin:
+        BOT_RIGHTS[chat_id] = {
+            # creator has no can_* fields and can do everything
+            "delete": bool(getattr(member, "can_delete_messages", True)),
+            "ban": bool(getattr(member, "can_restrict_members", True)),
+        }
+    else:
+        BOT_RIGHTS.pop(chat_id, None)
     await save_bot_admin_status(chat_id, is_admin)
 
 

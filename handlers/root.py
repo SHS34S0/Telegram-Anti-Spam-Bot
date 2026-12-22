@@ -472,6 +472,20 @@ async def root_info(message: Message, bot: Bot):
             # deletions for chat rules (links, card numbers) vs everything else
             rules_deleted = stats["stop links"] + stats["card numbers"]
             spam_deleted = max(stats["total delete messages"] - rules_deleted, 0)
+            # bot admin status in chats seen since restart
+            active_chats = len(fl.BOT_IS_ADMIN)
+            admin_chats = 0
+            for is_admin in fl.BOT_IS_ADMIN.values():
+                if is_admin:
+                    admin_chats += 1
+            not_admin_chats = active_chats - admin_chats
+            no_delete_chats = 0
+            no_ban_chats = 0
+            for rights in fl.BOT_RIGHTS.values():
+                if not rights["delete"]:
+                    no_delete_chats += 1
+                if not rights["ban"]:
+                    no_ban_chats += 1
             await bot.send_message(
                 chat_id=str(config.root),
                 text=(
@@ -483,6 +497,12 @@ async def root_info(message: Message, bot: Bot):
                     f"  Видалено повідомлень: <b>{stats['total delete messages']}</b>\n"
                     f"     з них правила чату (посилання, картки): <b>{rules_deleted}</b>\n"
                     f"     спам: <b>{spam_deleted}</b>\n\n"
+                    f"🛡 <b>Адмінка бота (активні чати з моменту перезапуску):</b>\n"
+                    f"  Активних чатів: <b>{active_chats}</b>\n"
+                    f"  Бот адмін: <b>{admin_chats}</b>\n"
+                    f"     без права видаляти: <b>{no_delete_chats}</b>\n"
+                    f"     без права банити: <b>{no_ban_chats}</b>\n"
+                    f"  Бот не адмін: <b>{not_admin_chats}</b>\n\n"
                     f"🔍 <b>Причини спрацювання:</b>\n"
                     f"  Глобальний чорний список: <b>{stats['global ban']}</b>\n"
                     f"  Підозрілі символи: <b>{stats['bad chars']}</b>\n"
