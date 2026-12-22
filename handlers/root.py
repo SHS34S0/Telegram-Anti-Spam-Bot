@@ -302,6 +302,83 @@ def moder_menu(user_id, photo_hash=None):
     return builder.as_markup()
 
 
+async def build_user_card(user_id: int):
+    """Build text and buttons with everything the DB knows about a user (no Telegram API calls)."""
+    db = await db_manager.get_db()
+
+    cursor = await db.execute(
+        "SELECT name, username, status, last_seen FROM users_global WHERE user_id = ?",
+        (user_id,),
+    )
+    user = await cursor.fetchone()
+    if not user:
+        return f"🤷 Користувача <code>{user_id}</code> немає в базі", None
+    name, username, status, last_seen = user
+
+    cursor = await db.execute(
+        "SELECT old_name, old_username FROM name_history WHERE user_id = ? ORDER BY change_date DESC LIMIT 5",
+        (user_id,),
+    )
+    old_names = await cursor.fetchall()
+
+    cursor = await db.execute(
+        "SELECT channel_id, join_date FROM chat_stats WHERE user_id = ? ORDER BY join_date DESC LIMIT 30",
+        (user_id,),
+    )
+    chats = await cursor.fetchall()
+
+    text = f'👤 <a href="tg://user?id={user_id}">{name}</a> (@{username or "—"})  ID <code>{user_id}</code>\n'
+    if old_names:
+        old_list = []
+        for old_name, old_username in old_names:
+            old_list.append(f"«{old_name}» (@{old_username or '—'})")
+        text += f"Колишні імена: {', '.join(old_list)}\n"
+    text += f"Остання активність: {last_seen}\n\n"
+
+    if status == 1:
+        text += "Чорний список (база): 🚫 так\n"
+    else:
+        text += "Чорний список (база): ✅ ні\n"
+    in_memory = "так" if user_id in fl.GLOBAL_BANNED else "ні"
+    is_suspicious = "так" if user_id in fl.SUSPICIOUS_USERS else "ні"
+    text += f"Зараз у пам'яті: {in_memory} · у підозрілих: {is_suspicious}\n\n"
+
+    builder = InlineKeyboardBuilder()
+    if chats:
+        text += "Спільноти, де бот його бачив:\n"
+        for chat_id, join_date in chats:
+            chat_name = chats_info.get(chat_id, str(chat_id))
+            text += f"• {chat_name} (вступив {str(join_date)[:10]})\n"
+            builder.row(
+                InlineKeyboardButton(
+                    text="⛔ Бан", callback_data=f"uc_ban:{chat_id}:{user_id}", style="danger"
+                ),
+                InlineKeyboardButton(
+                    text=chat_name[:25], callback_data=f"uc_none:{chat_id}:{user_id}"
+                ),
+                InlineKeyboardButton(
+                    text="🔓 Розбан", callback_data=f"uc_unban:{chat_id}:{user_id}", style="success"
+                ),
+            )
+    else:
+        text += "Спільнот у базі немає\n"
+
+    builder.row(
+        InlineKeyboardButton(
+            text="🚫 Global +", callback_data=f"uc_gadd:0:{user_id}", style="danger"
+        ),
+        InlineKeyboardButton(
+            text="✅ Global −", callback_data=f"uc_gdel:0:{user_id}", style="success"
+        ),
+    )
+    builder.row(
+        InlineKeyboardButton(
+            text="🌍 Бан у всіх чатах", callback_data=f"uc_massban:0:{user_id}", style="danger"
+        ),
+    )
+    return text, builder.as_markup()
+
+
 ########################################################################3
 root_router = Router()
 root_router.message.filter(F.chat.type == "private")
@@ -315,18 +392,9 @@ async def root_info(message: Message, bot: Bot):
         user_full_name = message.from_user.full_name
         chat_name = message.chat.title or "Особисті повідомлення"
         if message.text and message.text.isdigit():
-            fl.GLOBAL_BANNED.add(int(message.text))
-            await utils.delete_user_history(bot, int(message.text))
-            await mass_blocking(bot, db, int(message.text), 111)
-
-            await user_info(
-                bot,
-                c_id,
-                int(message.text),
-                user_full_name,
-                chat_name,
-                "Ручне блокування по ІД",
-            )
+            # user ID — show user card with ban/unban buttons
+            card_text, card_buttons = await build_user_card(int(message.text))
+            await message.answer(card_text, reply_markup=card_buttons, parse_mode="HTML")
         if message.text and message.text.lower() == "cache":
             ci_chat = fl.get_chat_settings.cache_info()
             ci_msg = fl.msg_count.cache_info()
@@ -487,3 +555,56 @@ async def admin_settings(callback: CallbackQuery, bot: Bot):
         except Exception as e:
             logger.warning(f"Failed to update photo hash dict: {e}")
             await callback.answer()
+
+@root_router.callback_query(F.data.startswith("uc_"))
+async def user_card_buttons(callback: CallbackQuery, bot: Bot):
+    """Buttons under the user card: ban/unban in one chat, add/remove from global blacklist."""
+    if callback.from_user.id != config.root:
+        await callback.answer()
+        return
+    action, chat_id, user_id = callback.data.split(":")
+    chat_id = int(chat_id)
+    user_id = int(user_id)
+
+    if action == "uc_none":
+        await callback.answer()
+        return
+
+    if action == "uc_ban":
+        try:
+            await bot.ban_chat_member(chat_id=chat_id, user_id=user_id)
+            result = "⛔ Забанено в цьому чаті"
+        except Exception as e:
+            result = f"❌ Не вдалося забанити: {e}"
+    elif action == "uc_unban":
+        try:
+            await bot.unban_chat_member(chat_id=chat_id, user_id=user_id, only_if_banned=True)
+            result = "🔓 Розбанено в цьому чаті"
+        except Exception as e:
+            result = f"❌ Не вдалося розбанити: {e}"
+    elif action == "uc_gadd":
+        fl.GLOBAL_BANNED.add(user_id)
+        await fl.change_user_status(user_id, 1)
+        result = "🚫 Додано в глобальний чорний список"
+    elif action == "uc_massban":
+        # runs in background: ~0.9 s per chat, takes a few minutes
+        db = await db_manager.get_db()
+        asyncio.create_task(mass_blocking(bot, db, user_id, 111))
+        result = "🌍 Масовий бан запущено у фоні (кілька хвилин)"
+    elif action == "uc_gdel":
+        fl.GLOBAL_BANNED.discard(user_id)
+        fl.SUSPICIOUS_USERS.pop(user_id, None)
+        await fl.change_user_status(user_id, 0)
+        result = "✅ Прибрано з глобального чорного списку"
+    else:
+        await callback.answer()
+        return
+
+    await callback.answer(result[:200], show_alert=True)
+
+    # refresh the card so it shows the new status
+    card_text, card_buttons = await build_user_card(user_id)
+    try:
+        await callback.message.edit_text(card_text, reply_markup=card_buttons, parse_mode="HTML")
+    except Exception:
+        pass  # text did not change (e.g. per-chat ban) — Telegram refuses to edit
