@@ -191,6 +191,37 @@ async def user_info(
     First alert: photo + buttons for manual review. Second alert (same user): auto-ban immediately."""
     photos = await bot.get_user_profile_photos(u_id, limit=1)
 
+    # Second alert for same user = auto-ban without sending photo again
+    if u_id in fl.SUSPICIOUS_USERS:
+        logger.warning(
+            f"User {u_id} ({user_full_name}) triggered alert twice in {c_id}: {text}"
+        )
+        fl.SUSPICIOUS_USERS.discard(int(u_id))  # type: ignore[attr-defined]
+        fl.GLOBAL_BANNED.add(u_id)
+        await utils.delete_user_history(bot, u_id)
+
+        # Delete the message that triggered this alert
+        if message_id:
+            try:
+                await bot.delete_message(chat_id=c_id, message_id=message_id)
+            except Exception as e:
+                await fl.send_error_log(f"Auto-ban: failed to delete msg={message_id} in chat={c_id} for user={u_id}: {e}")
+
+        # Ban user in the current chat immediately
+        try:
+            await bot.ban_chat_member(chat_id=c_id, user_id=u_id)
+            await fl.send_remote_log(config.help_token, config.root, "AUTO-BAN (second alert)", user_id=u_id, user_name=user_full_name, chat_name=chat_name)
+        except Exception as e:
+            await fl.send_error_log(f"Auto-ban: failed to ban {u_id} ({user_full_name}) in {c_id}: {e}")
+
+        await bot.send_message(
+            chat_id=str(config.root),
+            text=f"🚫 <a href='tg://user?id={u_id}'>{user_full_name}</a> — авто-бан (повторне спрацювання)",
+            parse_mode="HTML",
+            reply_markup=moder_menu(u_id),
+        )
+        return
+
     if not photos.total_count:
         await bot.send_message(
             chat_id=str(config.root),
@@ -229,37 +260,6 @@ async def user_info(
         f"Full hash: <code>{photo.file_unique_id}</code>\n"
         f"Фільтр: {text}"
     )
-
-    # Second alert for same user = auto-ban without sending photo again
-    if u_id in fl.SUSPICIOUS_USERS:
-        logger.warning(
-            f"User {u_id} ({user_full_name}) triggered alert twice in {c_id}: {text}"
-        )
-        fl.SUSPICIOUS_USERS.discard(int(u_id))  # type: ignore[attr-defined]
-        fl.GLOBAL_BANNED.add(u_id)
-        await utils.delete_user_history(bot, u_id)
-
-        # Delete the message that triggered this alert
-        if message_id:
-            try:
-                await bot.delete_message(chat_id=c_id, message_id=message_id)
-            except Exception as e:
-                await fl.send_error_log(f"Auto-ban: failed to delete msg={message_id} in chat={c_id} for user={u_id}: {e}")
-
-        # Ban user in the current chat immediately
-        try:
-            await bot.ban_chat_member(chat_id=c_id, user_id=u_id)
-            await fl.send_remote_log(config.help_token, config.root, "AUTO-BAN (second alert)", user_id=u_id, user_name=user_full_name, chat_name=chat_name)
-        except Exception as e:
-            await fl.send_error_log(f"Auto-ban: failed to ban {u_id} ({user_full_name}) in {c_id}: {e}")
-
-        await bot.send_message(
-            chat_id=str(config.root),
-            text=f"🚫 <a href='tg://user?id={u_id}'>{user_full_name}</a> — авто-бан (повторне спрацювання)",
-            parse_mode="HTML",
-            reply_markup=moder_menu(u_id, photo_phash),
-        )
-        return
 
     # First alert — remember the user and send photo for manual review
     fl.SUSPICIOUS_USERS.add(u_id)
