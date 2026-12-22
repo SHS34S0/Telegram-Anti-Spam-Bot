@@ -1,0 +1,80 @@
+"""Telethon (MTProto) client, used only to read user profiles.
+
+It listens to updates but has no handlers: that is how it learns each user's
+access_hash, without which Telegram rejects requests about the user.
+All bot actions (bans, mutes, messages) stay in aiogram.
+If anything here fails, callers get None and use the old Bot API way.
+"""
+
+import asyncio
+import logging
+from datetime import datetime, timezone
+
+from telethon import TelegramClient
+from telethon.tl.functions.users import GetFullUserRequest
+from telethon.tl.types import Photo
+
+import config
+import filters as fl
+
+logger = logging.getLogger(__name__)
+
+API_ID = getattr(config, "API_ID", 0)
+API_HASH = getattr(config, "API_HASH", "")
+
+client = None  # created in start(), stays None if Telethon is not used
+
+
+async def start():
+    """Log in as the bot. On failure the bot keeps working without Telethon."""
+    global client
+    if not API_ID or not API_HASH:
+        await fl.send_error_log("MTProto: API_ID/API_HASH missing in config.py, Telethon not started")
+        return
+    try:
+        # flood_sleep_threshold=0: on flood wait raise at once (we fall back to Bot API)
+        # instead of sleeping inside the message filter
+        client = TelegramClient("antispam", API_ID, API_HASH, flood_sleep_threshold=0)
+        await client.start(bot_token=config.TOKEN)
+        logger.warning("MTProto: Telethon connected")
+    except Exception as e:
+        await fl.send_error_log(f"MTProto: Telethon failed to start: {e}")
+
+
+async def stop():
+    if client is not None:
+        await client.disconnect()
+
+
+async def get_profile(u_id):
+    """One request: bio, avatar DC and avatar upload date. None if Telethon failed."""
+    if client is None or not client.is_connected():
+        return None
+    try:
+        full = await asyncio.wait_for(client(GetFullUserRequest(u_id)), timeout=5)
+    except Exception as e:
+        logger.warning(f"MTProto: profile failed for user={u_id}: {type(e).__name__}: {e}")
+        return None
+
+    photo = full.full_user.profile_photo
+    if not isinstance(photo, Photo):
+        photo = None  # no avatar
+    return {
+        "bio": full.full_user.about,
+        "dc": photo.dc_id if photo else None,
+        "photo_date": photo.date if photo else None,
+    }
+
+
+def avatar_age_text(profile):
+    """Line for superadmin alert: how long ago the avatar was set. Empty if unknown."""
+    if not profile or not profile["photo_date"]:
+        return ""
+    minutes = int((datetime.now(timezone.utc) - profile["photo_date"]).total_seconds() // 60)
+    if minutes < 60:
+        age = f"{minutes} хв"
+    elif minutes < 60 * 24:
+        age = f"{minutes // 60} год"
+    else:
+        age = f"{minutes // (60 * 24)} дн"
+    return f"🕐 аватарка поставлена {age} тому\n"

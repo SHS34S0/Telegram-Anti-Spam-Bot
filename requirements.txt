@@ -1,6 +1,8 @@
 black
 aiohttp
 aiogram
+telethon
+cryptg
 pytest
 pytest-asyncio
 requests

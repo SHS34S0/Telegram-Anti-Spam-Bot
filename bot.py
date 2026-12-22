@@ -18,6 +18,7 @@ from handlers.new_users import new_users
 from handlers.reports import report_router
 import logging
 import messages as msg
+import mtproto
 import utils
 from database import db_manager
 
@@ -250,6 +251,9 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                 # roll back hash added by register_or_update_passport — re-add only if clean
                 fl.PASSPORT_HASHES.discard(passport_hash)
 
+            # one MTProto request: bio, precise DC and avatar date (None if Telethon failed)
+            profile = await mtproto.get_profile(u_id)
+
             if is_new:
                 await db.execute(
                     """
@@ -263,6 +267,9 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                 await db.commit()
                 fl.msg_count.cache_invalidate(u_id, c_id)
             dc_number = await fl.check_dc_number(bot, u_id)
+            # precise DC from Telethon instead of the file_unique_id suffix (hash result 100 stays)
+            if dc_number != 100 and profile and profile["dc"]:
+                dc_number = profile["dc"]
             if dc_number == 100:
                 await utils.safe_delete(message)
                 await utils.safe_ban(bot, c_id, u_id, reason="found hash")
@@ -285,7 +292,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     u_id,
                     user_full_name,
                     chat_name,
-                    f"DC {dc_number}\n🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
+                    f"DC {dc_number}\n{mtproto.avatar_age_text(profile)}🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
                 )
                 asyncio.create_task(
                     utils.send_timed_msg(
@@ -293,7 +300,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     )
                 )
                 return
-            bio = await fl.check_user_bio(bot, u_id)
+            bio = await fl.check_user_bio(bot, u_id, profile)
             if bio:
                 if bio == 100:
                     await utils.safe_delete(message)
@@ -307,8 +314,11 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     await utils.delete_user_history(bot, u_id)
                     return
                 else:  # notify admin for manual review
-                    chat_info = await bot.get_chat(u_id)
-                    bio = chat_info.bio
+                    if profile:
+                        bio = profile["bio"]
+                    else:
+                        chat_info = await bot.get_chat(u_id)
+                        bio = chat_info.bio
                     await root.user_info(
                         bot,
                         c_id,
@@ -407,6 +417,7 @@ async def main() -> None:
         await fl.load_passport_cache()
         asyncio.create_task(_flush_loop())
         await bot.delete_webhook(drop_pending_updates=True)
+        await mtproto.start()
         await dp.start_polling(
             bot,
             allowed_updates=[
@@ -419,6 +430,7 @@ async def main() -> None:
             ],
         )
     finally:
+        await mtproto.stop()
         await db_manager.close()
 
 

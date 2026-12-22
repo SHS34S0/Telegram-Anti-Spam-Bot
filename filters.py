@@ -306,11 +306,15 @@ async def get_channel_owner(bot: Bot, channel_id: int):
     return None
 
 
-async def check_user_bio(bot, user_id):
-    """Check user bio for spam. Returns 100 (auto-ban), True (notify admin), or False (clean)."""
+async def check_user_bio(bot, user_id, profile=None):
+    """Check user bio for spam. Returns 100 (auto-ban), True (notify admin), or False (clean).
+    profile: result of mtproto.get_profile; if None, bio is fetched via Bot API."""
     try:
-        chat_info = await bot.get_chat(user_id)
-        bio = chat_info.bio
+        if profile:
+            bio = profile["bio"]
+        else:
+            chat_info = await bot.get_chat(user_id)
+            bio = chat_info.bio
         if not bio:
             return False  # no bio, skip
         # priority
