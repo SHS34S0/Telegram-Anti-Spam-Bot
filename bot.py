@@ -387,6 +387,11 @@ async def _flush_loop():
         await fl.flush_active_users()
         fl.prune_history(fl.MSG_HISTORY, max_age=4 * 3600)
         fl.prune_history(fl.REACTION_HISTORY, max_age=4 * 3600)
+        now = time.time()
+        for u_id in list(fl.SUSPICIOUS_USERS):
+            added_time = fl.SUSPICIOUS_USERS[u_id]
+            if now - added_time > fl.SUSPICIOUS_TTL:
+                del fl.SUSPICIOUS_USERS[u_id]
 
 
 async def main() -> None:

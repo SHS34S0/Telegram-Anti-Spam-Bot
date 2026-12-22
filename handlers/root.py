@@ -196,7 +196,7 @@ async def user_info(
         logger.warning(
             f"User {u_id} ({user_full_name}) triggered alert twice in {c_id}: {text}"
         )
-        fl.SUSPICIOUS_USERS.discard(int(u_id))  # type: ignore[attr-defined]
+        fl.SUSPICIOUS_USERS.pop(int(u_id), None)
         fl.GLOBAL_BANNED.add(u_id)
         await utils.delete_user_history(bot, u_id)
 
@@ -229,7 +229,7 @@ async def user_info(
             parse_mode="HTML",
             reply_markup=moder_menu(u_id),
         )
-        fl.SUSPICIOUS_USERS.add(u_id)
+        fl.SUSPICIOUS_USERS[u_id] = time.time()
         return
 
     # if photo exists, continue
@@ -262,7 +262,7 @@ async def user_info(
     )
 
     # First alert — remember the user and send photo for manual review
-    fl.SUSPICIOUS_USERS.add(u_id)
+    fl.SUSPICIOUS_USERS[u_id] = time.time()
 
     await bot.send_photo(
         chat_id=str(config.root),
@@ -451,7 +451,7 @@ async def admin_settings(callback: CallbackQuery, bot: Bot):
         await callback.answer(f"✅ Додано в чорний список", show_alert=True)
     elif result in ("unblock", "skip_suspect"):
         fl.GLOBAL_BANNED.discard(int(value))
-        fl.SUSPICIOUS_USERS.discard(int(value))  # type: ignore[attr-defined]
+        fl.SUSPICIOUS_USERS.pop(int(value), None)
         await fl.change_user_status(int(value), 0)
         if result == "unblock":
             await callback.answer("Відправляю запит зняття обмежень", show_alert=True)

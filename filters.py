@@ -32,7 +32,8 @@ LINKS_HISTORY = {}
 GLOBAL_BANNED = set()
 REACTION_HISTORY = {}
 MSG_HISTORY = {}
-SUSPICIOUS_USERS = set()  # type: ignore[var-annotated]
+SUSPICIOUS_USERS: dict[int, float] = {}  # {user_id: time added}, pruned in _flush_loop
+SUSPICIOUS_TTL = 3 * 3600  # seconds a user stays suspicious
 ADMINS_CACHE: dict[int, set[int]] = {}  # {chat_id: {admin_user_id, ...}}
 PASSPORT_HASHES: set[int] = (
     set()
