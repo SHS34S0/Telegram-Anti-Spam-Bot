@@ -7,7 +7,8 @@ CREATE TABLE "users_global"
     "last_seen" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     "ban_reason" TEXT,
     "ban_date"  TIMESTAMP,
-    "avatar_age_min" INTEGER -- minutes since avatar upload at the moment of a superadmin alert (statistics)
+    "avatar_age_min" INTEGER, -- minutes since avatar upload when the user was first seen (statistics)
+    "avatar_dc"      INTEGER  -- avatar DC from Telethon when the user was first seen (statistics)
 
 );
 

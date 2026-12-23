@@ -204,9 +204,10 @@ async def check_user_avatar(bot, user_id: int, avatar=None):
     return False
 
 
-async def register_or_update_passport(user_id, full_name, username, avatar_age_min=None) -> bool:
+async def register_or_update_passport(user_id, full_name, username, avatar_age_min=None, avatar_dc=None) -> bool:
     """Returns True if profile unchanged, False if profile data changed.
-    avatar_age_min: minutes since avatar upload (statistics); if given, it is always written."""
+    avatar_age_min, avatar_dc: minutes since avatar upload and avatar DC (statistics);
+    if age is given, both are written the first time we see the user."""
     passport_hash = hash((user_id, full_name, username))
     if passport_hash in PASSPORT_HASHES and avatar_age_min is None:
         return True  # data unchanged, skip DB write
@@ -222,9 +223,9 @@ async def register_or_update_passport(user_id, full_name, username, avatar_age_m
     )
     if avatar_age_min is not None:
         await db.execute(
-            # only the first time: keep the age from when we first saw the user
-            "UPDATE users_global SET avatar_age_min = ? WHERE user_id = ? AND avatar_age_min IS NULL",
-            (avatar_age_min, user_id),
+            # only the first time: keep the age and DC from when we first saw the user
+            "UPDATE users_global SET avatar_age_min = ?, avatar_dc = ? WHERE user_id = ? AND avatar_age_min IS NULL",
+            (avatar_age_min, avatar_dc, user_id),
         )
     await db.commit()
     # call with avatar age comes in the middle of the new-user check: don't touch the cache here,
