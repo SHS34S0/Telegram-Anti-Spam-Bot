@@ -271,6 +271,9 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                 )
                 await db.commit()
                 fl.msg_count.cache_invalidate(u_id, c_id)
+            # a bot can't join a group by itself, someone added it: skip new-user checks
+            if message.from_user.is_bot:
+                return
             # one MTProto request: bio, precise DC and avatar date (None if Telethon failed)
             profile = await mtproto.get_profile(u_id)
             # avatar downloaded once via Telethon, used for hash and NudeNet (None → old way)
@@ -289,6 +292,12 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                 # precise DC from Telethon instead of the file_unique_id suffix (hash result 100 stays)
                 if dc_number != 100 and profile and profile["dc"]:
                     dc_number = profile["dc"]
+            # avatar younger than 1 day (False if avatar date is unknown: no avatar or Telethon failed)
+            avatar_fresh = bool(
+                profile
+                and profile["photo_date"]
+                and datetime.now(timezone.utc) - profile["photo_date"] < timedelta(days=1)
+            )
             if dc_number == 100:
                 await utils.safe_delete(message)
                 await utils.safe_ban(bot, c_id, u_id, reason="found hash")
@@ -304,9 +313,11 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     )
                 )
                 return
-            elif dc_number in [1, 5] and not message.from_user.is_bot:
+            # DC1/5 with fresh avatar: ban in this chat only; the alert below counts,
+            # so a second alert is a global auto-ban. Otherwise the user goes on to the other checks and AI
+            elif dc_number in [1, 5] and avatar_fresh:
                 await utils.safe_delete(message)
-                await utils.safe_mute(message, u_id, reason="bad dc")
+                await utils.safe_ban(bot, c_id, u_id, reason="bad dc")
                 await root.user_info(
                     bot,
                     c_id,
@@ -317,25 +328,19 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                 )
                 asyncio.create_task(
                     utils.send_timed_msg(
-                        bot, c_id, msg.SpamMessage.mute(user_full_name)
+                        bot, c_id, msg.SpamMessage.spam(user_full_name)
                     )
                 )
                 return
-            # DC4 with avatar younger than 1 day: alert only (statistics), checks go on as usual
-            if (
-                dc_number == 4
-                and not message.from_user.is_bot
-                and profile
-                and profile["photo_date"]
-                and datetime.now(timezone.utc) - profile["photo_date"] < timedelta(days=1)
-            ):
+            # DC4: alert only (statistics on all DC4 users), checks go on as usual
+            if dc_number == 4:
                 await root.user_info(
                     bot,
                     c_id,
                     u_id,
                     user_full_name,
                     chat_name,
-                    f"DC 4 (свіжа аватарка)\n{mtproto.avatar_age_text(profile)}\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
+                    f"DC 4\n{mtproto.avatar_age_text(profile)}\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
                     message.message_id,
                 )
             bio = await fl.check_user_bio(bot, u_id, profile)
@@ -375,8 +380,9 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     chat_name,
                     f"Фото\n{mtproto.avatar_age_text(profile)}⛔️⛔️⛔️⛔️⛔️⛔️\n{fl.generate_message_link(message)}\n\n{(text or '')[:200]}",
                 )
-            # AI check for all new users with high ID (fresh accounts)
-            if u_id > 7700000000:
+            # AI check for new users with high ID (fresh accounts), suspicious DC
+            # (DC1/5 get here only with avatar older than 1 day) or avatar younger than 1 day
+            if u_id > 7700000000 or dc_number in (1, 4, 5) or avatar_fresh:
                 if text and await fl.is_spam(text):
                     await utils.safe_ban(bot, c_id, u_id, reason="premium work")
                     await utils.safe_delete(message)
