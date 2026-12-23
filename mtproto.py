@@ -73,8 +73,11 @@ async def download_avatar(profile):
     Returns BytesIO for hash and NudeNet, or None if no avatar or download failed."""
     if not profile or not profile["photo"]:
         return None
+    photo = profile["photo"]
+    # video avatar: without this Telethon downloads the MP4, we need the still picture (as Bot API gives)
+    photo.video_sizes = None
     try:
-        data = await asyncio.wait_for(client.download_media(profile["photo"], file=bytes), timeout=10)
+        data = await asyncio.wait_for(client.download_media(photo, file=bytes), timeout=10)
     except Exception as e:
         logger.warning(f"MTProto: avatar download failed (dc={profile['dc']}): {type(e).__name__}: {e}")
         return None

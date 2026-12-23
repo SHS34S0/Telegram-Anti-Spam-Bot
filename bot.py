@@ -342,7 +342,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                         u_id,
                         user_full_name,
                         chat_name,
-                        f"Біо\n\n{bio}\n\n{fl.generate_message_link(message)}\n\n{(text or '')[:200]}",
+                        f"Біо\n{mtproto.avatar_age_text(profile)}\n{bio}\n\n{fl.generate_message_link(message)}\n\n{(text or '')[:200]}",
                         message.message_id,
                     )
             if await fl.check_user_avatar(bot, message.from_user.id, avatar):
@@ -352,7 +352,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     u_id,
                     user_full_name,
                     chat_name,
-                    f"Фото\n⛔️⛔️⛔️⛔️⛔️⛔️\n{fl.generate_message_link(message)}\n\n{(text or '')[:200]}",
+                    f"Фото\n{mtproto.avatar_age_text(profile)}⛔️⛔️⛔️⛔️⛔️⛔️\n{fl.generate_message_link(message)}\n\n{(text or '')[:200]}",
                 )
             # AI check for all new users with high ID (fresh accounts)
             if u_id > 7700000000:
@@ -370,7 +370,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                         u_id,
                         user_full_name,
                         chat_name,
-                        f"РОБОТА AI\n🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
+                        f"РОБОТА AI\n{mtproto.avatar_age_text(profile)}🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
                     )
                     fl.GLOBAL_BANNED.add(int(u_id))
                     await utils.delete_user_history(bot, u_id)
