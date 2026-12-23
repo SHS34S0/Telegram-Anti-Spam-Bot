@@ -79,7 +79,10 @@ async def echo_handler(message: Message, bot: Bot) -> None:
         await fl.check_bot_admin(bot, c_id)
     # caption is used when media has a text under it (photo, video, etc.)
     text = message.text or message.caption
-    fl.MSG_HISTORY[u_id][c_id][message.message_id] = (time.time(), text[:200] if text else f"[{fl.massage_type_check(message)}]")
+    fl.MSG_HISTORY[u_id][c_id][message.message_id] = (
+        time.time(),
+        text[:200] if text else f"[{fl.massage_type_check(message)}]",
+    )
     entities = message.entities or message.caption_entities
     # active chats
     if c_id not in root.chats_info:
@@ -144,7 +147,9 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     root.stats["card numbers"] += 1
                     return  # chat is clean, stop here
             except Exception as e:
-                await fl.send_error_log(f"Card filter error: chat={c_id} user={u_id} msg={message.message_id}: {e}")
+                await fl.send_error_log(
+                    f"Card filter error: chat={c_id} user={u_id} msg={message.message_id}: {e}"
+                )
                 await utils.safe_delete(message)
                 asyncio.create_task(
                     utils.send_timed_msg(
@@ -229,7 +234,9 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                             )
                             return
                 except Exception as e:
-                    await fl.send_error_log(f"Link filter error: chat={c_id} user={u_id} msg={message.message_id}: {e}")
+                    await fl.send_error_log(
+                        f"Link filter error: chat={c_id} user={u_id} msg={message.message_id}: {e}"
+                    )
                     await utils.safe_delete(message)
                     asyncio.create_task(
                         utils.send_timed_msg(
@@ -251,9 +258,6 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                 # roll back hash added by register_or_update_passport — re-add only if clean
                 fl.PASSPORT_HASHES.discard(passport_hash)
 
-            # one MTProto request: bio, precise DC and avatar date (None if Telethon failed)
-            profile = await mtproto.get_profile(u_id)
-
             if is_new:
                 await db.execute(
                     """
@@ -266,17 +270,30 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                 )
                 await db.commit()
                 fl.msg_count.cache_invalidate(u_id, c_id)
-            dc_number = await fl.check_dc_number(bot, u_id)
-            # precise DC from Telethon instead of the file_unique_id suffix (hash result 100 stays)
-            if dc_number != 100 and profile and profile["dc"]:
-                dc_number = profile["dc"]
+            # one MTProto request: bio, precise DC and avatar date (None if Telethon failed)
+            profile = await mtproto.get_profile(u_id)
+            # avatar downloaded once via Telethon, used for hash and NudeNet (None → old way)
+            avatar = await mtproto.download_avatar(profile)
+            if avatar:
+                if await fl.check_hash_bytes(avatar):
+                    dc_number = 100
+                else:
+                    dc_number = profile["dc"]
+            else:
+                # old way: Bot API photo, hash check and 5 s retry if no photo
+                dc_number = await fl.check_dc_number(bot, u_id)
+                # precise DC from Telethon instead of the file_unique_id suffix (hash result 100 stays)
+                if dc_number != 100 and profile and profile["dc"]:
+                    dc_number = profile["dc"]
             if dc_number == 100:
                 await utils.safe_delete(message)
                 await utils.safe_ban(bot, c_id, u_id, reason="found hash")
                 fl.GLOBAL_BANNED.add(int(u_id))
                 await utils.delete_user_history(bot, u_id)
                 # status 1 is ban
-                await fl.change_user_status(int(u_id), 1, f"хеш спам-аватарки ({chat_name})")
+                await fl.change_user_status(
+                    int(u_id), 1, f"хеш спам-аватарки ({chat_name})"
+                )
                 asyncio.create_task(
                     utils.send_timed_msg(
                         bot, c_id, msg.SpamMessage.spam_18(user_full_name)
@@ -328,7 +345,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                         f"Біо\n\n{bio}\n\n{fl.generate_message_link(message)}\n\n{(text or '')[:200]}",
                         message.message_id,
                     )
-            if await fl.check_user_avatar(bot, message.from_user.id):
+            if await fl.check_user_avatar(bot, message.from_user.id, avatar):
                 await root.user_info(
                     bot,
                     c_id,
@@ -388,7 +405,9 @@ async def echo_handler(message: Message, bot: Bot) -> None:
             fl.get_chat_settings.cache_invalidate(c_id)
             logger.warning(f"New chat added: {message.chat.title} ({c_id})")
         except Exception as e:
-            await fl.send_error_log(f"Chat registration failed: chat={c_id} — bot has no rights or was kicked: {e}")
+            await fl.send_error_log(
+                f"Chat registration failed: chat={c_id} — bot has no rights or was kicked: {e}"
+            )
 
             return
 

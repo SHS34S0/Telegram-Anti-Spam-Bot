@@ -7,6 +7,7 @@ If anything here fails, callers get None and use the old Bot API way.
 """
 
 import asyncio
+import io
 import logging
 from datetime import datetime, timezone
 
@@ -63,7 +64,23 @@ async def get_profile(u_id):
         "bio": full.full_user.about,
         "dc": photo.dc_id if photo else None,
         "photo_date": photo.date if photo else None,
+        "photo": photo,  # avatar itself, for download_avatar
     }
+
+
+async def download_avatar(profile):
+    """Download the current avatar once (largest size, same as Bot API gives).
+    Returns BytesIO for hash and NudeNet, or None if no avatar or download failed."""
+    if not profile or not profile["photo"]:
+        return None
+    try:
+        data = await asyncio.wait_for(client.download_media(profile["photo"], file=bytes), timeout=10)
+    except Exception as e:
+        logger.warning(f"MTProto: avatar download failed (dc={profile['dc']}): {type(e).__name__}: {e}")
+        return None
+    if not data:
+        return None
+    return io.BytesIO(data)
 
 
 def avatar_age_text(profile):

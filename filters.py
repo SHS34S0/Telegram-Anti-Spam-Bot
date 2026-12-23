@@ -141,8 +141,9 @@ MUTE_LIST = {
 }
 
 
-async def check_user_avatar(bot, user_id: int):
+async def check_user_avatar(bot, user_id: int, avatar=None):
     """Check profile photo with NudeNet. Returns True if nudity found, False if clean or no photo.
+    avatar: photo already downloaded via Telethon (BytesIO); if None, it is downloaded via Bot API.
     Max 2 checks run at the same time (semaphore) to not overload the server."""
     global _nude_semaphore
     # if detector failed to start, skip the check
@@ -157,19 +158,24 @@ async def check_user_avatar(bot, user_id: int):
     file_path = f"temp_avatar_{user_id}_{uuid.uuid4().hex[:8]}.jpg"
 
     try:
-        # get profile photo
-        photos = await bot.get_user_profile_photos(user_id, limit=1)
+        if avatar:
+            # already downloaded, just save it for the detector
+            with open(file_path, "wb") as f:
+                f.write(avatar.getvalue())
+        else:
+            # get profile photo
+            photos = await bot.get_user_profile_photos(user_id, limit=1)
 
-        # no photo, skip
-        if not photos.total_count:
-            return False
+            # no photo, skip
+            if not photos.total_count:
+                return False
 
-        # latest photo
-        photo_file_id = photos.photos[0][-1].file_id
+            # latest photo
+            photo_file_id = photos.photos[0][-1].file_id
 
-        # download file
-        file = await bot.get_file(photo_file_id)
-        await bot.download_file(file.file_path, file_path)
+            # download file
+            file = await bot.get_file(photo_file_id)
+            await bot.download_file(file.file_path, file_path)
 
         # run detector in thread pool
         loop = asyncio.get_running_loop()
@@ -373,14 +379,22 @@ def _calculate_phash(image_bytes):
 
 # -------------------------------------------
 async def check_hash(bot, photo):
-    """Download photo and check its perceptual hash against known spam hashes (exact match)."""
+    """Download photo via Bot API and check its perceptual hash against known spam hashes."""
     try:
         file = await bot.get_file(photo.file_id)
 
         photo_bytes = io.BytesIO()
         await bot.download_file(file.file_path, photo_bytes)
-        photo_bytes.seek(0)
+    except Exception as e:
+        await send_error_log(f"Photo hash check failed (file_id={photo.file_id}): {e}")
+        return False
+    return await check_hash_bytes(photo_bytes)
 
+
+async def check_hash_bytes(photo_bytes):
+    """Check perceptual hash of an already downloaded photo against known spam hashes (exact match)."""
+    try:
+        photo_bytes.seek(0)
         loop = asyncio.get_running_loop()
         new_hash = await loop.run_in_executor(None, _calculate_phash, photo_bytes)
 
@@ -398,7 +412,7 @@ async def check_hash(bot, photo):
             return True
 
     except Exception as e:
-        await send_error_log(f"Photo hash check failed (file_id={photo.file_id}): {e}")
+        await send_error_log(f"Photo hash check failed: {e}")
     return False
 
 
