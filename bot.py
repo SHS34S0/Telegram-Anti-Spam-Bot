@@ -1,6 +1,7 @@
 import asyncio
 import sys
 import time
+from datetime import datetime, timezone
 import aiosqlite
 import config
 from aiogram import Bot, Dispatcher, F, Router
@@ -274,6 +275,10 @@ async def echo_handler(message: Message, bot: Bot) -> None:
             profile = await mtproto.get_profile(u_id)
             # avatar downloaded once via Telethon, used for hash and NudeNet (None → old way)
             avatar = await mtproto.download_avatar(profile)
+            # statistics: how many minutes ago the avatar was set, saved for every new user
+            if profile and profile["photo_date"]:
+                age_min = int((datetime.now(timezone.utc) - profile["photo_date"]).total_seconds() // 60)
+                await fl.register_or_update_passport(u_id, user_full_name, username, age_min)
             if avatar:
                 if await fl.check_hash_bytes(avatar):
                     dc_number = 100

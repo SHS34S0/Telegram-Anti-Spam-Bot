@@ -204,10 +204,11 @@ async def check_user_avatar(bot, user_id: int, avatar=None):
     return False
 
 
-async def register_or_update_passport(user_id, full_name, username) -> bool:
-    """Returns True if profile unchanged, False if profile data changed."""
+async def register_or_update_passport(user_id, full_name, username, avatar_age_min=None) -> bool:
+    """Returns True if profile unchanged, False if profile data changed.
+    avatar_age_min: minutes since avatar upload (statistics); if given, it is always written."""
     passport_hash = hash((user_id, full_name, username))
-    if passport_hash in PASSPORT_HASHES:
+    if passport_hash in PASSPORT_HASHES and avatar_age_min is None:
         return True  # data unchanged, skip DB write
     db: aiosqlite.Connection = await db_manager.get_db()
     await db.execute(
@@ -219,8 +220,16 @@ async def register_or_update_passport(user_id, full_name, username) -> bool:
         "UPDATE users_global SET name = ?, username = ? WHERE user_id = ?",
         (full_name, username, user_id),
     )
+    if avatar_age_min is not None:
+        await db.execute(
+            "UPDATE users_global SET avatar_age_min = ? WHERE user_id = ?",
+            (avatar_age_min, user_id),
+        )
     await db.commit()
-    PASSPORT_HASHES.add(passport_hash)
+    # call with avatar age comes in the middle of the new-user check: don't touch the cache here,
+    # echo_handler decides itself when to add the hash (edited message re-check)
+    if avatar_age_min is None:
+        PASSPORT_HASHES.add(passport_hash)
     return False
 
 

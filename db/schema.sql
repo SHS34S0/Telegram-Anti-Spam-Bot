@@ -6,7 +6,8 @@ CREATE TABLE "users_global"
     "status"    INTEGER   DEFAULT 0 CHECK ("status" IN (0, 1)),
     "last_seen" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     "ban_reason" TEXT,
-    "ban_date"  TIMESTAMP
+    "ban_date"  TIMESTAMP,
+    "avatar_age_min" INTEGER -- minutes since avatar upload at the moment of a superadmin alert (statistics)
 
 );
 
