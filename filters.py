@@ -222,7 +222,8 @@ async def register_or_update_passport(user_id, full_name, username, avatar_age_m
     )
     if avatar_age_min is not None:
         await db.execute(
-            "UPDATE users_global SET avatar_age_min = ? WHERE user_id = ?",
+            # only the first time: keep the age from when we first saw the user
+            "UPDATE users_global SET avatar_age_min = ? WHERE user_id = ? AND avatar_age_min IS NULL",
             (avatar_age_min, user_id),
         )
     await db.commit()
