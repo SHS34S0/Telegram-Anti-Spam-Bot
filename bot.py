@@ -1,7 +1,7 @@
 import asyncio
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import aiosqlite
 import config
 from aiogram import Bot, Dispatcher, F, Router
@@ -322,6 +322,23 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     )
                 )
                 return
+            # DC4 with avatar younger than 1 day: alert only (statistics), checks go on as usual
+            if (
+                dc_number == 4
+                and not message.from_user.is_bot
+                and profile
+                and profile["photo_date"]
+                and datetime.now(timezone.utc) - profile["photo_date"] < timedelta(days=1)
+            ):
+                await root.user_info(
+                    bot,
+                    c_id,
+                    u_id,
+                    user_full_name,
+                    chat_name,
+                    f"DC 4 (свіжа аватарка)\n{mtproto.avatar_age_text(profile)}\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
+                    message.message_id,
+                )
             bio = await fl.check_user_bio(bot, u_id, profile)
             if bio:
                 if bio == 100:
