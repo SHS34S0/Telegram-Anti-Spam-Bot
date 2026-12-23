@@ -204,12 +204,11 @@ async def check_user_avatar(bot, user_id: int, avatar=None):
     return False
 
 
-async def register_or_update_passport(user_id, full_name, username, avatar_age_min=None, avatar_dc=None) -> bool:
+async def register_or_update_passport(user_id, full_name, username, profile=None) -> bool:
     """Returns True if profile unchanged, False if profile data changed.
-    avatar_age_min, avatar_dc: minutes since avatar upload and avatar DC (statistics);
-    if age is given, both are written the first time we see the user."""
+    profile: result of mtproto.get_profile; if given, its data is saved the first time we see the user (statistics)."""
     passport_hash = hash((user_id, full_name, username))
-    if passport_hash in PASSPORT_HASHES and avatar_age_min is None:
+    if passport_hash in PASSPORT_HASHES and profile is None:
         return True  # data unchanged, skip DB write
     db: aiosqlite.Connection = await db_manager.get_db()
     await db.execute(
@@ -221,16 +220,27 @@ async def register_or_update_passport(user_id, full_name, username, avatar_age_m
         "UPDATE users_global SET name = ?, username = ? WHERE user_id = ?",
         (full_name, username, user_id),
     )
-    if avatar_age_min is not None:
+    if profile is not None:
+        # only the first time we see the user: gifts_count is always written (0 if no gifts),
+        # so NULL means the profile was never saved. Age and DC already saved before are kept.
         await db.execute(
-            # only the first time: keep the age and DC from when we first saw the user
-            "UPDATE users_global SET avatar_age_min = ?, avatar_dc = ? WHERE user_id = ? AND avatar_age_min IS NULL",
-            (avatar_age_min, avatar_dc, user_id),
+            """
+            UPDATE users_global SET
+                avatar_age_min = COALESCE(avatar_age_min, ?), avatar_dc = COALESCE(avatar_dc, ?),
+                bio = ?, channel_id = ?, channel_title = ?, channel_username = ?, gifts_count = ?
+            WHERE user_id = ? AND gifts_count IS NULL
+            """,
+            (
+                profile["avatar_age_min"], profile["dc"],
+                profile["bio"], profile["channel_id"], profile["channel_title"],
+                profile["channel_username"], profile["gifts_count"],
+                user_id,
+            ),
         )
     await db.commit()
-    # call with avatar age comes in the middle of the new-user check: don't touch the cache here,
+    # call with profile comes in the middle of the new-user check: don't touch the cache here,
     # echo_handler decides itself when to add the hash (edited message re-check)
-    if avatar_age_min is None:
+    if profile is None:
         PASSPORT_HASHES.add(passport_hash)
     return False
 

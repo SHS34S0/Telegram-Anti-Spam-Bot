@@ -48,7 +48,7 @@ async def stop():
 
 
 async def get_profile(u_id):
-    """One request: bio, avatar DC and avatar upload date. None if Telethon failed."""
+    """One request: bio, avatar DC, avatar upload date, gifts and profile channel. None if Telethon failed."""
     if client is None or not client.is_connected():
         return None
     try:
@@ -60,11 +60,22 @@ async def get_profile(u_id):
     photo = full.full_user.profile_photo
     if not isinstance(photo, Photo):
         photo = None  # no avatar
+    avatar_age_min = None
+    if photo:
+        avatar_age_min = int((datetime.now(timezone.utc) - photo.date).total_seconds() // 60)
+    # channel shown in the profile: its object comes in the same answer
+    channel_id = full.full_user.personal_channel_id
+    channel = next((c for c in full.chats if c.id == channel_id), None) if channel_id else None
     return {
         "bio": full.full_user.about,
         "dc": photo.dc_id if photo else None,
         "photo_date": photo.date if photo else None,
         "photo": photo,  # avatar itself, for download_avatar
+        "avatar_age_min": avatar_age_min,
+        "gifts_count": full.full_user.stargifts_count or 0,
+        "channel_id": channel_id,
+        "channel_title": channel.title if channel else None,
+        "channel_username": getattr(channel, "username", None) if channel else None,
     }
 
 

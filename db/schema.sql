@@ -8,7 +8,13 @@ CREATE TABLE "users_global"
     "ban_reason" TEXT,
     "ban_date"  TIMESTAMP,
     "avatar_age_min" INTEGER, -- minutes since avatar upload when the user was first seen (statistics)
-    "avatar_dc"      INTEGER  -- avatar DC from Telethon when the user was first seen (statistics)
+    "avatar_dc"      INTEGER, -- avatar DC from Telethon when the user was first seen (statistics)
+    -- profile when the user was first seen (statistics); gifts_count NULL = profile never saved
+    "bio"              TEXT,
+    "channel_id"       INTEGER, -- channel shown in the profile
+    "channel_title"    TEXT,
+    "channel_username" TEXT,
+    "gifts_count"      INTEGER
 
 );
 
