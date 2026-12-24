@@ -531,6 +531,9 @@ async def root_info(message: Message, bot: Bot):
                     f"  Канал у профілі: <b>{stats['bad channel']}</b>\n"
                     f"  Преміум AI: <b>{stats['premium work']}</b>\n"
                     f"  Реакція: <b>{stats['reaction ban']}</b>\n\n"
+                    f"🕐 <b>Пізня аватарка</b> (новачки ID &gt; 7,7 млрд без аватарки):\n"
+                    f"  Перевірялось: <b>{stats['late avatar queued']}</b>\n"
+                    f"  З'явилась на спробі 1/2/3/4 (+5/+15/+25/+45 хв): <b>{stats['late avatar found 1']}</b> / <b>{stats['late avatar found 2']}</b> / <b>{stats['late avatar found 3']}</b> / <b>{stats['late avatar found 4']}</b>\n\n"
                     f"🤖 <b>AI (is_spam):</b> запитів: <b>{fl.is_spam.cache_info().misses}</b>, з кешу: <b>{fl.is_spam.cache_info().hits}</b>"
                 ),
                 parse_mode="HTML",

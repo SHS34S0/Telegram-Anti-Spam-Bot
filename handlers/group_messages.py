@@ -206,7 +206,69 @@ async def check_new_user(
             f"DC {dc_number} (пройшов усі фільтри)\n{mtproto.avatar_age_text(profile)}\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
             message.message_id,
         )
+    # no avatar on the first message (Telethon answered) and a fresh account:
+    # spammers often set a spam avatar later and never write again, so check again in the background
+    if is_new and profile and not profile["photo"] and u_id > 7700000000:
+        root.stats["late avatar queued"] += 1
+        asyncio.create_task(
+            recheck_late_avatar(
+                bot,
+                message,
+                db,
+                u_id,
+                c_id,
+                user_full_name,
+                username,
+                chat_name,
+                text,
+                passport_hash,
+            )
+        )
     fl.PASSPORT_HASHES.add(passport_hash)
+
+
+async def recheck_late_avatar(
+    bot: Bot,
+    message: Message,
+    db: aiosqlite.Connection,
+    u_id,
+    c_id,
+    user_full_name,
+    username,
+    chat_name,
+    text,
+    passport_hash,
+) -> None:
+    """Check the profile again 5, 15, 25 and 45 min after the first message.
+    When an avatar appears, run the same new-user checks once more and stop."""
+    try:
+        # pauses between attempts, in minutes
+        for attempt, pause in enumerate((5, 10, 10, 20), start=1):
+            await asyncio.sleep(pause * 60)
+            if u_id in fl.GLOBAL_BANNED:
+                return  # already banned by another filter or chat
+            profile = await mtproto.get_profile(u_id)
+            if profile and profile["photo"]:
+                root.stats[f"late avatar found {attempt}"] += 1
+                logger.warning(f"Late avatar: user={u_id} chat={c_id} attempt={attempt}")
+                # is_new=False: chat_stats is already written and no new recheck is started
+                await check_new_user(
+                    bot,
+                    message,
+                    db,
+                    u_id,
+                    c_id,
+                    user_full_name,
+                    username,
+                    chat_name,
+                    text,
+                    passport_hash,
+                    is_new=False,
+                    profile_changed_on_edit=False,
+                )
+                return
+    except Exception as e:
+        await fl.send_error_log(f"Late avatar recheck failed: user={u_id} chat={c_id}: {e}")
 
 
 @main_router.message(F.chat.type.in_({"group", "supergroup"}))
