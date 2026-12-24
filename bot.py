@@ -331,7 +331,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                 )
                 asyncio.create_task(
                     utils.send_timed_msg(
-                        bot, c_id, msg.SpamMessage.spam_18(user_full_name)
+                        bot, c_id, msg.SpamMessage.spam(user_full_name)
                     )
                 )
                 return

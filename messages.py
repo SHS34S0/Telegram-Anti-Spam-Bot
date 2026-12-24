@@ -40,18 +40,6 @@ class NormalMessage:
 
 class SpamMessage:
     @staticmethod
-    def reaction_spam(user_full_name: str):
-        return (
-            f"🛡 Користувача <b>{safe_name(user_full_name)}</b> заблоковано (Бан).\n"
-            f"⛔️ <b>Причина:</b> Reaction Spam.\n"
-            f"📉 <i>З метою привернення уваги до профілю (реклама/18+).</i>"
-        )
-
-    @staticmethod
-    def spam_18(user_full_name: str):
-        return f"‼️ Користувача {safe_name(user_full_name)} заблоковано.\nПричина: ⛔️ Спам 18+."
-
-    @staticmethod
     def mute(user_full_name: str):
         return (
             f"🤐 Користувач <b>{safe_name(user_full_name)}</b> тимчасово переведений у режим читання (Мут).\n"
@@ -72,9 +60,16 @@ class SpamMessage:
         return f'⚠️ <a href="tg://user?id={u_id}">{safe_name(user_full_name)}</a> ваше повідомлення видалено.\nПричина: Номер картки без узгодження з адмінами.'
 
     @staticmethod
+    def reaction_spam(user_full_name: str):
+        return (
+            f"‼️ Користувача <b>{safe_name(user_full_name)}</b> заблоковано.\n"
+            f"Причина: 🚫 Спам реакціями, щоб привернути увагу до свого профілю."
+        )
+
+    @staticmethod
     def spam(user_full_name: str):
         return (
-            f"‼️ Користувача {safe_name(user_full_name)} заблоковано.\nПричина: 🚫 Рекламний спам."
+            f"‼️ Користувача <b>{safe_name(user_full_name)}</b> заблоковано.\nПричина: 🚫 Спам-акаунт."
         )
 
     @staticmethod
