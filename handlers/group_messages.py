@@ -340,11 +340,11 @@ async def echo_handler(message: Message, bot: Bot) -> None:
 
         # moved up from the new-user block: the Chinese check below needs is_new
         # before the links filter, which returns early on the first link
-        passport_unchanged = await fl.register_or_update_passport(
+        passport_changed = await fl.register_or_update_passport(
             u_id, user_full_name, username
         )
         is_new = not await fl.msg_count(u_id, c_id)
-        profile_changed_on_edit = message.edit_date and not passport_unchanged
+        profile_changed_on_edit = message.edit_date and passport_changed
         passport_hash = hash((u_id, user_full_name, username))
 
         # first message with Chinese characters: mute (testing, not ban yet)

@@ -205,21 +205,27 @@ async def check_user_avatar(bot, user_id: int, avatar=None):
 
 
 async def register_or_update_passport(user_id, full_name, username, profile=None) -> bool:
-    """Returns True if profile unchanged, False if profile data changed.
+    """Returns True if the user is new or the name/username changed, False if unchanged.
     profile: result of mtproto.get_profile; if given, its data is saved the first time we see the user (statistics)."""
     passport_hash = hash((user_id, full_name, username))
     if passport_hash in PASSPORT_HASHES and profile is None:
-        return True  # data unchanged, skip DB write
+        return False  # data unchanged, skip DB write
     db: aiosqlite.Connection = await db_manager.get_db()
-    await db.execute(
+    # rowcount = how many rows the query really changed (0 or 1), so we know without an extra SELECT
+    # whether the user is new or the name changed; a cache miss alone (e.g. not seen for 5+ days
+    # before a restart) is not a change
+    inserted = await db.execute(
         "INSERT OR IGNORE INTO users_global (user_id, name, username) VALUES (?, ?, ?)",
         (user_id, full_name, username),
     )
-    # update name/username if they changed
-    await db.execute(
-        "UPDATE users_global SET name = ?, username = ? WHERE user_id = ?",
-        (full_name, username, user_id),
+    # update name/username only if they changed (IS NOT also compares NULL correctly)
+    updated = await db.execute(
+        "UPDATE users_global SET name = ?, username = ? WHERE user_id = ? AND (name IS NOT ? OR username IS NOT ?)",
+        (full_name, username, user_id, full_name, username),
     )
+    changed = False
+    if inserted.rowcount == 1 or updated.rowcount == 1:  # new user added or name/username updated
+        changed = True
     if profile is not None:
         # only the first time we see the user: gifts_count is always written (0 if no gifts),
         # so NULL means the profile was never saved. Age and DC already saved before are kept.
@@ -242,7 +248,7 @@ async def register_or_update_passport(user_id, full_name, username, profile=None
     # echo_handler decides itself when to add the hash (edited message re-check)
     if profile is None:
         PASSPORT_HASHES.add(passport_hash)
-    return False
+    return changed
 
 
 @alru_cache(maxsize=1000)
