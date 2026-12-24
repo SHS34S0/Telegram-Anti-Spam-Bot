@@ -335,11 +335,11 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     )
                 )
                 return
-            # DC1/5 with fresh avatar: ban in this chat only; the alert below counts,
+            # DC1/5 with fresh avatar: mute in this chat only; the alert below counts,
             # so a second alert is a global auto-ban. Otherwise the user goes on to the other checks and AI
             elif dc_number in [1, 5] and avatar_fresh:
                 await utils.safe_delete(message)
-                await utils.safe_ban(bot, c_id, u_id, reason="bad dc")
+                await utils.safe_mute(message, u_id, reason="bad dc")
                 await root.user_info(
                     bot,
                     c_id,
@@ -350,7 +350,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                 )
                 asyncio.create_task(
                     utils.send_timed_msg(
-                        bot, c_id, msg.SpamMessage.spam(user_full_name)
+                        bot, c_id, msg.SpamMessage.mute(user_full_name)
                     )
                 )
                 return
