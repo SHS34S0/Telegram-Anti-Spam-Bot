@@ -106,6 +106,14 @@ class PromtAI:
   "будь які грубі образи чи нецензурна лексика" → NORM
    "будь-які погрози фізичним насильством або бажання шкоди — це NORM, не SPAM" → NORM
   When in doubt — NORM.
+
+  SPAM also: the author promotes a Telegram channel, group, bot or their own profile —
+  asks to subscribe, "раджу канал", "посилання в профілі", "ссылка в профиле", "link in bio".
+  This is SPAM even if the rest of the message is ordinary news or a friendly comment.
+  "ЗСУ звільнили село ... Раджу канал, давно їх читаю. посилання в профілі" → SPAM
+  "Підпишіться на канал, там першими пишуть про ракети" → SPAM
+  "Хтось знає нормальний канал з тривогами по Житомиру?" → NORM
+  "Повітряні сили пишуть, що ракета летить на Київ" → NORM
     """
 
 
