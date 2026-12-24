@@ -528,6 +528,7 @@ async def root_info(message: Message, bot: Bot):
                     f"  Хеш фото: <b>{stats['found hash']}</b>\n"
                     f"  Поганий DC: <b>{stats['bad dc']}</b>\n"
                     f"  Погане біо: <b>{stats['bad bio']}</b>\n"
+                    f"  Канал у профілі: <b>{stats['bad channel']}</b>\n"
                     f"  Преміум AI: <b>{stats['premium work']}</b>\n"
                     f"  Реакція: <b>{stats['reaction ban']}</b>\n\n"
                     f"🤖 <b>AI (is_spam):</b> запитів: <b>{fl.is_spam.cache_info().misses}</b>, з кешу: <b>{fl.is_spam.cache_info().hits}</b>"

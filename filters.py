@@ -15,7 +15,7 @@ import httpx
 import config
 from config import HF_TOKEN, MODEL, API_URL, TIMEOUT
 import messages as msg
-from spam_patterns import BIO_SPAM_RE, BIO_LINK_RE, RUS_CHARS, RUS_WORDS, WEIRD_CHARS_RE
+from spam_patterns import BIO_SPAM_RE, BIO_LINK_RE, RUS_CHARS, RUS_WORDS, WEIRD_CHARS_RE, CHANNEL_SPAM_RE
 from collections import deque
 import time
 from database import db_manager
@@ -262,6 +262,16 @@ async def get_chat_settings(c_id):  # returns settings tuple or None
 def has_weird_chars(text):
     """Return True if text has IPA or small-caps Unicode letters used by spammers."""
     if WEIRD_CHARS_RE.search(text):
+        return True
+    return False
+
+
+def has_spam_channel(profile):
+    """Return True if the channel shown in the user's profile has a spam word in its title.
+    profile: result of mtproto.get_profile (None if Telethon failed)."""
+    if not profile or not profile["channel_title"]:
+        return False
+    if CHANNEL_SPAM_RE.search(profile["channel_title"]):
         return True
     return False
 

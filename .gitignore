@@ -22,3 +22,4 @@ test_spam.py
 IMPROVEMENTS.md
 *.session
 *.session-journal
+tests/filters/test_channel_spam_local.py

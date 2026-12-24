@@ -354,6 +354,25 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     )
                 )
                 return
+            # spam word in the title of the channel shown in the profile: mute (testing, not ban yet)
+            # TODO: after testing, probably replace mute with ban
+            if fl.has_spam_channel(profile):
+                await utils.safe_delete(message)
+                await utils.safe_mute(message, u_id, reason="bad channel")
+                await root.user_info(
+                    bot,
+                    c_id,
+                    u_id,
+                    user_full_name,
+                    chat_name,
+                    f"Канал у профілі\n{profile['channel_title']}\n{mtproto.avatar_age_text(profile)}\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
+                )
+                asyncio.create_task(
+                    utils.send_timed_msg(
+                        bot, c_id, msg.SpamMessage.mute(user_full_name)
+                    )
+                )
+                return
             bio =await fl.check_user_bio(bot, u_id, profile)
             if bio:
                 if bio == 100:
