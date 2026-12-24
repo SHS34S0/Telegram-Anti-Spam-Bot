@@ -266,6 +266,15 @@ def has_weird_chars(text):
     return False
 
 
+def chinese_count(text):
+    """Return how many Chinese characters (Han) are in the text."""
+    count = 0
+    for char in text:
+        if "一" <= char <= "鿿":
+            count += 1
+    return count
+
+
 @alru_cache(maxsize=50000)
 async def msg_count(user_id, channel_id):
     """Return True if user has written at least one message in this chat before."""

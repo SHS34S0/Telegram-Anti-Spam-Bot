@@ -68,6 +68,13 @@ class SpamMessage:
         return f"‼️ {user_full_name}, повідомлення видалено.\nЗабагато емодзі. Так часто маскують рекламу, тому заради безпеки чату я його прибрав."
 
     @staticmethod
+    def chinese_spam(user_full_name: str):
+        return (
+            f"🈲 <b>{user_full_name}</b> переведено в режим читання (Мут).\n"
+            f"⚠️ <b>Причина:</b> 这个群里只有我被允许用中文写消息。"
+        )
+
+    @staticmethod
     def russian_language(user_full_name: str):
         return f"🛡 {user_full_name}, я видалив ваше повідомлення, оскільки в цьому чаті не пишуть російською. "
 

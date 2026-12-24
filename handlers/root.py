@@ -523,6 +523,7 @@ async def root_info(message: Message, bot: Bot):
                     f"  Стоп канал: <b>{stats['stop channel']}</b>\n"
                     f"  Номер карти: <b>{stats['card numbers']}</b>\n"
                     f"  Емодзі спам: <b>{stats['emoji checker']}</b>\n"
+                    f"  Китайські символи: <b>{stats['chinese']}</b>\n"
                     f"  Посилання: <b>{stats['stop links']}</b>\n"
                     f"  Хеш фото: <b>{stats['found hash']}</b>\n"
                     f"  Поганий DC: <b>{stats['bad dc']}</b>\n"

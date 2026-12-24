@@ -120,6 +120,35 @@ async def echo_handler(message: Message, bot: Bot) -> None:
             await utils.safe_delete(message)
             root.stats["stop channel"] += 1
             return
+
+        # moved up from the new-user block: the Chinese check below needs is_new
+        # before the links filter, which returns early on the first link
+        passport_unchanged = await fl.register_or_update_passport(
+            u_id, user_full_name, username
+        )
+        is_new = not await fl.msg_count(u_id, c_id)
+        profile_changed_on_edit = message.edit_date and not passport_unchanged
+        passport_hash = hash((u_id, user_full_name, username))
+
+        # first message with Chinese characters: mute (testing, not ban yet)
+        # TODO: after testing, probably replace mute with ban and remove the root alert (user_info)
+        if is_new and text and fl.chinese_count(text) >= 2:
+            await utils.safe_delete(message)
+            await utils.safe_mute(message, u_id, reason="chinese")
+            await root.user_info(
+                bot,
+                c_id,
+                u_id,
+                user_full_name,
+                chat_name,
+                f"Китайські символи\n{fl.generate_message_link(message)}\n\n{text[:200]}",
+            )
+            asyncio.create_task(
+                utils.send_timed_msg(
+                    bot, c_id, msg.SpamMessage.chinese_spam(user_full_name)
+                )
+            )
+            return
         # check for spam Unicode chars
         if text and fl.has_weird_chars(text):
             await utils.safe_delete(message)
@@ -247,13 +276,6 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     return
 
         ###################
-        passport_unchanged = await fl.register_or_update_passport(
-            u_id, user_full_name, username
-        )
-        is_new = not await fl.msg_count(u_id, c_id)
-        profile_changed_on_edit = message.edit_date and not passport_unchanged
-        passport_hash = hash((u_id, user_full_name, username))
-
         if is_new or profile_changed_on_edit:
             if profile_changed_on_edit:
                 # roll back hash added by register_or_update_passport — re-add only if clean
@@ -332,7 +354,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     )
                 )
                 return
-            bio = await fl.check_user_bio(bot, u_id, profile)
+            bio =await fl.check_user_bio(bot, u_id, profile)
             if bio:
                 if bio == 100:
                     await utils.safe_delete(message)
