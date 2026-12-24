@@ -65,23 +65,23 @@ async def check_new_user(
     if profile:
         await fl.register_or_update_passport(u_id, user_full_name, username, profile)
     if avatar:
-        if await fl.check_hash_bytes(avatar):
-            dc_number = 100
-        else:
-            dc_number = profile["dc"]
-    else:
-        # old way: Bot API photo, hash check and 5 s retry if no photo
+        hash_found = await fl.check_hash_bytes(avatar)
+        dc_number = profile["dc"]
+    elif profile is None:
+        # Telethon failed: old way, Bot API photo, hash check and 5 s retry if no photo
         dc_number = await fl.check_dc_number(bot, u_id)
-        # precise DC from Telethon instead of the file_unique_id suffix (hash result 100 stays)
-        if dc_number != 100 and profile and profile["dc"]:
-            dc_number = profile["dc"]
+        hash_found = dc_number == 100  # check_dc_number returns 100 when the hash matches
+    else:
+        # Telethon answered: no avatar (or its download failed), nothing to hash
+        hash_found = False
+        dc_number = profile["dc"]  # None if no avatar
     # avatar younger than 1 day (False if avatar date is unknown: no avatar or Telethon failed)
     avatar_fresh = bool(
         profile
         and profile["photo_date"]
         and datetime.now(timezone.utc) - profile["photo_date"] < timedelta(days=1)
     )
-    if dc_number == 100:
+    if hash_found:
         await utils.safe_delete(message)
         await utils.safe_ban(bot, c_id, u_id, reason="found hash")
         fl.GLOBAL_BANNED.add(int(u_id))
