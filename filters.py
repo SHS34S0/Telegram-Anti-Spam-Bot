@@ -207,7 +207,8 @@ async def check_user_avatar(bot, user_id: int, avatar=None):
 
 async def register_or_update_passport(user_id, full_name, username, profile=None) -> bool:
     """Returns True if the user is new or the name/username changed, False if unchanged.
-    profile: result of mtproto.get_profile; if given, its data is saved the first time we see the user (statistics)."""
+    profile: result of mtproto.get_profile; if given, its data is saved the first time we see the user
+    and again while no avatar is saved (statistics)."""
     passport_hash = hash((user_id, full_name, username))
     if passport_hash in PASSPORT_HASHES and profile is None:
         return False  # data unchanged, skip DB write
@@ -228,14 +229,16 @@ async def register_or_update_passport(user_id, full_name, username, profile=None
     if inserted.rowcount == 1 or updated.rowcount == 1:  # new user added or name/username updated
         changed = True
     if profile is not None:
-        # only the first time we see the user: gifts_count is always written (0 if no gifts),
-        # so NULL means the profile was never saved. Age and DC already saved before are kept.
+        # the first time we see the user (gifts_count is always written, 0 if no gifts, so NULL
+        # means the profile was never saved), and again while no avatar is saved: the late avatar
+        # recheck then saves the avatar, bio and channel the spammer set later.
+        # Age and DC already saved before are kept.
         await db.execute(
             """
             UPDATE users_global SET
                 avatar_age_min = COALESCE(avatar_age_min, ?), avatar_dc = COALESCE(avatar_dc, ?),
                 bio = ?, channel_id = ?, channel_title = ?, channel_username = ?, gifts_count = ?
-            WHERE user_id = ? AND gifts_count IS NULL
+            WHERE user_id = ? AND (gifts_count IS NULL OR avatar_dc IS NULL)
             """,
             (
                 profile["avatar_age_min"], profile["dc"],

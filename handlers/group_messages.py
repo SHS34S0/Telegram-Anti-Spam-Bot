@@ -37,7 +37,7 @@ async def check_new_user(
     profile_changed_on_edit,
 ) -> None:
     """Checks for a new user's first message in a chat (or an edited message after a name change):
-    profile via Telethon, photo hash, DC, profile channel, bio, NudeNet, AI."""
+    profile via Telethon, photo hash, profile channel and bio, DC, NudeNet, AI."""
     if profile_changed_on_edit:
         # roll back hash added by register_or_update_passport — re-add only if clean
         fl.PASSPORT_HASHES.discard(passport_hash)
@@ -61,7 +61,8 @@ async def check_new_user(
     profile = await mtproto.get_profile(u_id)
     # avatar downloaded once via Telethon, used for hash and NudeNet (None → old way)
     avatar = await mtproto.download_avatar(profile)
-    # statistics: profile data (avatar age and DC, bio, gifts, profile channel), saved the first time
+    # statistics: profile data (avatar age and DC, bio, gifts, profile channel), saved the first
+    # time and again while no avatar is saved (so the late avatar recheck saves it too)
     if profile:
         await fl.register_or_update_passport(u_id, user_full_name, username, profile)
     if avatar:
@@ -96,27 +97,7 @@ async def check_new_user(
             )
         )
         return
-    # DC1/5 with fresh avatar: mute in this chat only; the alert below counts,
-    # so a second alert is a global auto-ban. Otherwise the user goes on to the other checks and AI
-    elif dc_number in [1, 5] and avatar_fresh:
-        await utils.safe_delete(message)
-        await utils.safe_mute(message, u_id, reason="bad dc")
-        await root.user_info(
-            bot,
-            c_id,
-            u_id,
-            user_full_name,
-            chat_name,
-            f"DC {dc_number}\n{mtproto.avatar_age_text(profile)}🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
-        )
-        asyncio.create_task(
-            utils.send_timed_msg(
-                bot, c_id, msg.SpamMessage.mute(user_full_name)
-            )
-        )
-        return
     # spam word in the profile channel title or in bio: global ban
-    # (a bio with only an invite link is not acted on: users_global.bio keeps it for analysis)
     ban_reason = None
     if fl.has_spam_channel(profile):
         ban_reason = "bad channel"
@@ -132,6 +113,26 @@ async def check_new_user(
         )
         fl.GLOBAL_BANNED.add(int(u_id))
         await utils.delete_user_history(bot, u_id)
+        return
+    # DC1/5 with fresh avatar: mute in this chat only (after the ban checks above, so a spam
+    # channel or bio gets a ban, not just a mute); the alert below counts,
+    # so a second alert is a global auto-ban. Otherwise the user goes on to NudeNet and AI
+    if dc_number in [1, 5] and avatar_fresh:
+        await utils.safe_delete(message)
+        await utils.safe_mute(message, u_id, reason="bad dc")
+        await root.user_info(
+            bot,
+            c_id,
+            u_id,
+            user_full_name,
+            chat_name,
+            f"DC {dc_number}\n{mtproto.avatar_age_text(profile)}🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
+        )
+        asyncio.create_task(
+            utils.send_timed_msg(
+                bot, c_id, msg.SpamMessage.mute(user_full_name)
+            )
+        )
         return
     if await fl.check_user_avatar(bot, message.from_user.id, avatar):
         await root.user_info(
