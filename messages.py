@@ -79,7 +79,7 @@ class SpamMessage:
     @staticmethod
     def chinese_spam(user_full_name: str):
         return (
-            f"🈲 <b>{safe_name(user_full_name)}</b> переведено в режим читання (Мут).\n"
+            f"🈲 Користувача <b>{safe_name(user_full_name)}</b> заблоковано.\n"
             f"⚠️ <b>Причина:</b> 这个群里只有我被允许用中文写消息。"
         )
 
