@@ -11,6 +11,7 @@ import io
 import logging
 from datetime import datetime, timezone
 
+from async_lru import alru_cache
 from telethon import TelegramClient
 from telethon.tl.functions.users import GetFullUserRequest
 from telethon.tl.types import Photo
@@ -47,6 +48,10 @@ async def stop():
         await client.disconnect()
 
 
+# 5 s cache: simultaneous requests about one user wait for the first answer instead of
+# each asking Telegram (23.12.2026: 21 requests in 0.3 s → FloodWait). Short on purpose:
+# the late avatar recheck and a first message in another chat must see a fresh profile
+@alru_cache(maxsize=1000, ttl=5)
 async def get_profile(u_id):
     """One request: bio, avatar DC, avatar upload date, gifts and profile channel. None if Telethon failed."""
     if client is None or not client.is_connected():
