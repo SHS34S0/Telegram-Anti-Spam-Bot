@@ -371,7 +371,9 @@ async def check_user_bio(bot, user_id, profile=None):
             bio = chat_info.bio
         if not bio:
             return False  # no bio, skip
-        if BIO_SPAM_RE.search(bio):
+        # spammers stretch words ("киииска"): squeeze 3+ same letters into one before the check
+        squeezed = re.sub(r"(\w)\1{2,}", r"\1", bio)
+        if BIO_SPAM_RE.search(squeezed):
             return True
 
     except Exception as e:

@@ -33,6 +33,7 @@ async def test_check_user_bio_invite_link():
     [
         ("Лучший экспресс дня, коэф 2.5", True),
         ("💙 Переходь у мій секретний блог з відвертими фото - @...", True),
+        ("Лучший кэээф дня", True),  # stretched letters are squeezed
     ],
 )
 async def test_check_user_bio_stop_words(bio, expected):
