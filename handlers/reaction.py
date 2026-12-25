@@ -9,7 +9,6 @@ import config
 import filters as fl
 import messages as msg
 from utils import send_timed_msg, delete_user_history, safe_ban
-from handlers import root
 
 message_reaction = Router()
 logger = logging.getLogger(__name__)
@@ -68,9 +67,8 @@ async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
             send_timed_msg(bot, c_id, msg.SpamMessage.reaction_spam(user_full_name))
         )
         return
-    chat_name = reaction.chat.title or str(c_id)
     bio = await fl.check_user_bio(bot, u_id)
-    if bio == 100:
+    if bio:
         await safe_ban(bot, c_id, u_id, reason="reaction ban")
         fl.GLOBAL_BANNED.add(u_id)
         await delete_user_history(bot, u_id)
@@ -78,9 +76,3 @@ async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
             send_timed_msg(bot, c_id, msg.SpamMessage.reaction_spam(user_full_name))
         )
         return
-    if bio:
-        chat_info = await bot.get_chat(u_id)
-        await root.user_info(
-            bot, c_id, u_id, user_full_name, chat_name,
-            f"Біо (реакція(звіт без бану))\n\n{chat_info.bio}",
-        )

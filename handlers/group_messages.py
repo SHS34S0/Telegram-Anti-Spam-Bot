@@ -115,53 +115,24 @@ async def check_new_user(
             )
         )
         return
-    # spam word in the title of the channel shown in the profile: mute (testing, not ban yet)
-    # TODO: after testing, probably replace mute with ban
+    # spam word in the profile channel title or in bio: global ban
+    # (a bio with only an invite link is not acted on: users_global.bio keeps it for analysis)
+    ban_reason = None
     if fl.has_spam_channel(profile):
+        ban_reason = "bad channel"
+    elif await fl.check_user_bio(bot, u_id, profile):
+        ban_reason = "bad bio"
+    if ban_reason:
         await utils.safe_delete(message)
-        await utils.safe_mute(message, u_id, reason="bad channel")
-        await root.user_info(
-            bot,
-            c_id,
-            u_id,
-            user_full_name,
-            chat_name,
-            f"Канал у профілі\n{profile['channel_title']}\n{mtproto.avatar_age_text(profile)}\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
-        )
+        await utils.safe_ban(bot, c_id, u_id, reason=ban_reason)
         asyncio.create_task(
             utils.send_timed_msg(
-                bot, c_id, msg.SpamMessage.mute(user_full_name)
+                bot, c_id, msg.SpamMessage.spam(user_full_name)
             )
         )
+        fl.GLOBAL_BANNED.add(int(u_id))
+        await utils.delete_user_history(bot, u_id)
         return
-    bio =await fl.check_user_bio(bot, u_id, profile)
-    if bio:
-        if bio == 100:
-            await utils.safe_delete(message)
-            await utils.safe_ban(bot, c_id, u_id, reason="bad bio")
-            asyncio.create_task(
-                utils.send_timed_msg(
-                    bot, c_id, msg.SpamMessage.spam(user_full_name)
-                )
-            )
-            fl.GLOBAL_BANNED.add(int(u_id))
-            await utils.delete_user_history(bot, u_id)
-            return
-        else:  # notify admin for manual review
-            if profile:
-                bio = profile["bio"]
-            else:
-                chat_info = await bot.get_chat(u_id)
-                bio = chat_info.bio
-            await root.user_info(
-                bot,
-                c_id,
-                u_id,
-                user_full_name,
-                chat_name,
-                f"Біо\n{mtproto.avatar_age_text(profile)}\n{bio}\n\n{fl.generate_message_link(message)}\n\n{(text or '')[:200]}",
-                message.message_id,
-            )
     if await fl.check_user_avatar(bot, message.from_user.id, avatar):
         await root.user_info(
             bot,

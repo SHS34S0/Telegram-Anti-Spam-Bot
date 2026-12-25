@@ -22,7 +22,8 @@ async def test_check_user_bio_invite_link():
         return_value=MagicMock(bio="мій канал https://t.me/+PlMp5xVP6r1lNjA0 ✨")
     )
     result = await check_user_bio(mock_bot, user_id=123)
-    assert result == True
+    # invite link alone is not spam any more (the admin alert for it was removed)
+    assert result == False
     mock_bot.get_chat.assert_called_once_with(123)
 
 
@@ -30,8 +31,8 @@ async def test_check_user_bio_invite_link():
 @pytest.mark.parametrize(
     "bio, expected",
     [
-        ("Лучший экспресс дня, коэф 2.5", 100),
-        ("💙 Переходь у мій секретний блог з відвертими фото - @...", 100),
+        ("Лучший экспресс дня, коэф 2.5", True),
+        ("💙 Переходь у мій секретний блог з відвертими фото - @...", True),
     ],
 )
 async def test_check_user_bio_stop_words(bio, expected):

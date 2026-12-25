@@ -15,7 +15,7 @@ import httpx
 import config
 from config import HF_TOKEN, MODEL, API_URL, TIMEOUT
 import messages as msg
-from spam_patterns import BIO_SPAM_RE, BIO_LINK_RE, RUS_CHARS, RUS_WORDS, WEIRD_CHARS_RE, CHANNEL_SPAM_RE
+from spam_patterns import BIO_SPAM_RE, RUS_CHARS, RUS_WORDS, WEIRD_CHARS_RE, CHANNEL_SPAM_RE
 from collections import deque
 import time
 from database import db_manager
@@ -277,7 +277,9 @@ def has_spam_channel(profile):
     profile: result of mtproto.get_profile (None if Telethon failed)."""
     if not profile or not profile["channel_title"]:
         return False
-    if CHANNEL_SPAM_RE.search(profile["channel_title"]):
+    # spammers stretch words ("голееенькая"): squeeze 3+ same letters into one before the check
+    squeezed = re.sub(r"(\w)\1{2,}", r"\1", profile["channel_title"])
+    if CHANNEL_SPAM_RE.search(squeezed):
         return True
     return False
 
@@ -359,7 +361,7 @@ async def get_channel_owner(bot: Bot, channel_id: int):
 
 
 async def check_user_bio(bot, user_id, profile=None):
-    """Check user bio for spam. Returns 100 (auto-ban), True (notify admin), or False (clean).
+    """Return True if user bio has a spam word (auto-ban), False if clean or bio unavailable.
     profile: result of mtproto.get_profile; if None, bio is fetched via Bot API."""
     try:
         if profile:
@@ -369,11 +371,8 @@ async def check_user_bio(bot, user_id, profile=None):
             bio = chat_info.bio
         if not bio:
             return False  # no bio, skip
-        # priority
         if BIO_SPAM_RE.search(bio):
-            return 100
-        if BIO_LINK_RE.search(bio):
-            return True  # suspicious link found in bio
+            return True
 
     except Exception as e:
         await send_error_log(f"Failed to get bio for user={user_id}: {e}")
