@@ -331,8 +331,16 @@ async def echo_handler(message: Message, bot: Bot) -> None:
         profile_changed_on_edit = message.edit_date and passport_changed
         passport_hash = hash((u_id, user_full_name, username))
 
-        # first message with Chinese characters: global ban saved to the DB, same as photo hash
-        if is_new and text and fl.chinese_count(text) >= 2:
+        # first message with Chinese characters: global ban saved to the DB, same as photo hash.
+        # Not for bots and not for messages sent on behalf of a channel or an anonymous admin:
+        # their from_user is a Telegram service account shared by all channels/admins
+        if (
+            is_new
+            and text
+            and not message.from_user.is_bot
+            and not message.sender_chat
+            and fl.chinese_count(text) >= 2
+        ):
             await utils.safe_delete(message)
             await utils.safe_ban(bot, c_id, u_id, reason="chinese")
             fl.GLOBAL_BANNED.add(int(u_id))
