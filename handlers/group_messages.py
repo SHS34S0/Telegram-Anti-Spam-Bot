@@ -405,7 +405,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                         bot, c_id, msg.SpamMessage.emoji_spam(user_full_name)
                     )
                 )
-                root.stats["emoji checker"] += 1
+                root.stats["emoji delete"] += 1
                 return
             else:
                 await utils.safe_delete(message)
@@ -441,7 +441,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                         await utils.safe_delete(message)
                         root.stats["stop links"] += 1
                         if fl.count_links(u_id, c_id):
-                            await utils.safe_mute(message, u_id)
+                            await utils.safe_mute(message, u_id, reason="links mute")
                             asyncio.create_task(
                                 utils.send_timed_msg(
                                     bot,

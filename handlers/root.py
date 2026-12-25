@@ -483,9 +483,6 @@ async def root_info(message: Message, bot: Bot):
                 parse_mode="HTML",
             )
         if message.text and message.text.lower() in ["stats", "stat", "statistics"]:
-            # deletions for chat rules (links, card numbers) vs everything else
-            rules_deleted = stats["stop links"] + stats["card numbers"]
-            spam_deleted = max(stats["total delete messages"] - rules_deleted, 0)
             # bot admin status in chats seen since restart
             active_chats = len(fl.BOT_IS_ADMIN)
             admin_chats = 0
@@ -505,37 +502,36 @@ async def root_info(message: Message, bot: Bot):
                 text=(
                     f"📊 <b>Статистика з моменту перезапуску</b>\n"
                     f"⏱ Час роботи: <b>{_format_uptime()}</b>\n\n"
-                    f"🚫 <b>Дії:</b>\n"
-                    f"  Банів: <b>{stats['total ban']}</b>\n"
-                    f"  Мутів: <b>{stats['total mute']}</b>\n"
-                    f"  Видалено повідомлень: <b>{stats['total delete messages']}</b>\n"
-                    f"     з них правила чату (посилання, картки): <b>{rules_deleted}</b>\n"
-                    f"     спам: <b>{spam_deleted}</b>\n\n"
+                    f"🚫 <b>Бани: {stats['total ban']}</b>\n"
+                    f"  Глобальний чорний список: <b>{stats['global ban']}</b>\n"
+                    f"  Хеш фото: <b>{stats['found hash']}</b>\n"
+                    f"  Китайські символи: <b>{stats['chinese']}</b>\n"
+                    f"  Підозрілі символи: <b>{stats['bad chars']}</b>\n"
+                    f"  Канал у профілі: <b>{stats['bad channel']}</b>\n"
+                    f"  Погане біо: <b>{stats['bad bio']}</b>\n"
+                    f"  AI: <b>{stats['premium work']}</b>\n"
+                    f"  Реакції: <b>{stats['reaction ban']}</b>\n\n"
+                    f"🔇 <b>Мути: {stats['total mute']}</b>\n"
+                    f"  Поганий DC: <b>{stats['bad dc']}</b>\n"
+                    f"  Емодзі спам: <b>{stats['emoji checker']}</b>\n"
+                    f"  Посилання (3 за 3 хв): <b>{stats['links mute']}</b>\n\n"
+                    f"🗑 <b>Видалено повідомлень: {stats['total delete messages']}</b>\n"
+                    f"  Тільки видалено, без покарання:\n"
+                    f"    Посилання: <b>{stats['stop links']}</b>\n"
+                    f"    Номер карти: <b>{stats['card numbers']}</b>\n"
+                    f"    Стоп канал: <b>{stats['stop channel']}</b>\n"
+                    f"    Емодзі: <b>{stats['emoji delete']}</b>\n\n"
+                    f"🕐 <b>Пізня аватарка</b> (новачки ID &gt; 7,7 млрд без аватарки):\n"
+                    f"  Перевірялось: <b>{stats['late avatar queued']}</b>\n"
+                    f"  Знову без аватарки в іншому чаті (нова перевірка не ставилась): <b>{stats['late avatar repeat']}</b>\n"
+                    f"  З'явилась на спробі 1/2/3/4 (+5/+15/+25/+45 хв): <b>{stats['late avatar found 1']}</b> / <b>{stats['late avatar found 2']}</b> / <b>{stats['late avatar found 3']}</b> / <b>{stats['late avatar found 4']}</b>\n\n"
+                    f"🤖 <b>AI (is_spam):</b> запитів: <b>{fl.is_spam.cache_info().misses}</b>, з кешу: <b>{fl.is_spam.cache_info().hits}</b>\n\n"
                     f"🛡 <b>Адмінка бота (активні чати з моменту перезапуску):</b>\n"
                     f"  Активних чатів: <b>{active_chats}</b>\n"
                     f"  Бот адмін: <b>{admin_chats}</b>\n"
                     f"     без права видаляти: <b>{no_delete_chats}</b>\n"
                     f"     без права банити: <b>{no_ban_chats}</b>\n"
-                    f"  Бот не адмін: <b>{not_admin_chats}</b>\n\n"
-                    f"🔍 <b>Причини спрацювання:</b>\n"
-                    f"  Глобальний чорний список: <b>{stats['global ban']}</b>\n"
-                    f"  Підозрілі символи: <b>{stats['bad chars']}</b>\n"
-                    f"  Стоп канал: <b>{stats['stop channel']}</b>\n"
-                    f"  Номер карти: <b>{stats['card numbers']}</b>\n"
-                    f"  Емодзі спам: <b>{stats['emoji checker']}</b>\n"
-                    f"  Китайські символи: <b>{stats['chinese']}</b>\n"
-                    f"  Посилання: <b>{stats['stop links']}</b>\n"
-                    f"  Хеш фото: <b>{stats['found hash']}</b>\n"
-                    f"  Поганий DC: <b>{stats['bad dc']}</b>\n"
-                    f"  Погане біо: <b>{stats['bad bio']}</b>\n"
-                    f"  Канал у профілі: <b>{stats['bad channel']}</b>\n"
-                    f"  Преміум AI: <b>{stats['premium work']}</b>\n"
-                    f"  Реакція: <b>{stats['reaction ban']}</b>\n\n"
-                    f"🕐 <b>Пізня аватарка</b> (новачки ID &gt; 7,7 млрд без аватарки):\n"
-                    f"  Перевірялось: <b>{stats['late avatar queued']}</b>\n"
-                    f"  Знову без аватарки в іншому чаті (нова перевірка не ставилась): <b>{stats['late avatar repeat']}</b>\n"
-                    f"  З'явилась на спробі 1/2/3/4 (+5/+15/+25/+45 хв): <b>{stats['late avatar found 1']}</b> / <b>{stats['late avatar found 2']}</b> / <b>{stats['late avatar found 3']}</b> / <b>{stats['late avatar found 4']}</b>\n\n"
-                    f"🤖 <b>AI (is_spam):</b> запитів: <b>{fl.is_spam.cache_info().misses}</b>, з кешу: <b>{fl.is_spam.cache_info().hits}</b>"
+                    f"  Бот не адмін: <b>{not_admin_chats}</b>"
                 ),
                 parse_mode="HTML",
             )
