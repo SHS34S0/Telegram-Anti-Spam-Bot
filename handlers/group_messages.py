@@ -181,7 +181,7 @@ async def check_new_user(
     # no avatar on the first message (Telethon answered) and a fresh account:
     # spammers often set a spam avatar later and never write again, so check again in the background
     if is_new and profile and not profile["photo"] and u_id > 7700000000:
-        # already queued from another chat within the last 45 min: one recheck is enough.
+        # already queued from another chat within the last 25 min: one recheck is enough.
         # The log line is kept on purpose: data for the "quarantine" idea (IMPROVEMENTS.md)
         if u_id in fl.LATE_AVATAR_USERS:
             root.stats["late avatar repeat"] += 1
@@ -221,11 +221,11 @@ async def recheck_late_avatar(
     text,
     passport_hash,
 ) -> None:
-    """Check the profile again 5, 15, 25 and 45 min after the first message.
+    """Check the profile again 5, 10, 15, 20 and 25 min after the first message.
     When an avatar appears, run the same new-user checks once more and stop."""
     try:
-        # pauses between attempts, in minutes
-        for attempt, pause in enumerate((5, 10, 10, 20), start=1):
+        # pauses between attempts, in minutes (owner's decision 2026-12-25: every 5 min, 5 attempts)
+        for attempt, pause in enumerate((5, 5, 5, 5, 5), start=1):
             await asyncio.sleep(pause * 60)
             if u_id in fl.GLOBAL_BANNED:
                 return  # already banned by another filter or chat
