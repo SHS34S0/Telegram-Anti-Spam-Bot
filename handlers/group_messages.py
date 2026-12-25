@@ -160,7 +160,7 @@ async def check_new_user(
                 u_id,
                 user_full_name,
                 chat_name,
-                f"РОБОТА AI\n{mtproto.avatar_age_text(profile)}🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
+                f"AI\n{mtproto.avatar_age_text(profile)}🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
             )
             fl.GLOBAL_BANNED.add(int(u_id))
             await utils.delete_user_history(bot, u_id)
@@ -499,6 +499,28 @@ async def echo_handler(message: Message, bot: Bot) -> None:
             )
 
         else:
+            # a user from the suspicious list (got a superadmin alert) who first wrote in this chat
+            # less than 30 min ago: the AI checks up to 5 later messages too (spam often comes in the
+            # 2nd or 3rd message, after a harmless first one). The limit of 5 keeps one user
+            # from making endless AI requests
+            if text and u_id in fl.SUSPICIOUS_USERS and fl.SUSPICIOUS_USERS[u_id][1] < 5:
+                lifespan = await fl.get_user_lifespan(u_id, c_id)
+                if lifespan is not None and lifespan < 30 * 60:
+                    fl.SUSPICIOUS_USERS[u_id][1] += 1
+                    if await fl.is_spam(text):
+                        root.stats["ai later message"] += 1
+                        # the user is already suspicious, so this alert is the second one:
+                        # user_info bans them globally and sends the card to root
+                        await root.user_info(
+                            bot,
+                            c_id,
+                            u_id,
+                            user_full_name,
+                            chat_name,
+                            f"AI (не перше повідомлення)\n{fl.generate_message_link(message)}\n\n{text[:200]}",
+                            message.message_id,
+                        )
+                        return
             if text and rus_language == 1:
                 if fl.rus_language(text):
                     await utils.safe_delete(message)

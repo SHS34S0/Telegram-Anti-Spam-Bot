@@ -229,7 +229,7 @@ async def user_info(
             parse_mode="HTML",
             reply_markup=moder_menu(u_id),
         )
-        fl.SUSPICIOUS_USERS[u_id] = time.time()
+        fl.SUSPICIOUS_USERS[u_id] = [time.time(), 0]  # [time added, AI checks of later messages]
         return
 
     # if photo exists, continue
@@ -262,7 +262,7 @@ async def user_info(
     )
 
     # First alert — remember the user and send photo for manual review
-    fl.SUSPICIOUS_USERS[u_id] = time.time()
+    fl.SUSPICIOUS_USERS[u_id] = [time.time(), 0]  # [time added, AI checks of later messages]
 
     await bot.send_photo(
         chat_id=str(config.root),
@@ -510,6 +510,7 @@ async def root_info(message: Message, bot: Bot):
                     f"  Канал у профілі: <b>{stats['bad channel']}</b>\n"
                     f"  Погане біо: <b>{stats['bad bio']}</b>\n"
                     f"  AI: <b>{stats['premium work']}</b>\n"
+                    f"  AI на наступних повідомленнях: <b>{stats['ai later message']}</b>\n"
                     f"  Реакції: <b>{stats['reaction ban']}</b>\n\n"
                     f"🔇 <b>Мути: {stats['total mute']}</b>\n"
                     f"  Поганий DC: <b>{stats['bad dc']}</b>\n"

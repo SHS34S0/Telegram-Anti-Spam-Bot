@@ -53,7 +53,7 @@ async def _flush_loop():
         fl.prune_history(fl.REACTION_HISTORY, max_age=4 * 3600)
         now = time.time()
         for u_id in list(fl.SUSPICIOUS_USERS):
-            added_time = fl.SUSPICIOUS_USERS[u_id]
+            added_time = fl.SUSPICIOUS_USERS[u_id][0]
             if now - added_time > fl.SUSPICIOUS_TTL:
                 del fl.SUSPICIOUS_USERS[u_id]
 
