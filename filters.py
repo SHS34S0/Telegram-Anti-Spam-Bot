@@ -34,6 +34,7 @@ REACTION_HISTORY = {}
 MSG_HISTORY = {}
 SUSPICIOUS_USERS: dict[int, float] = {}  # {user_id: time added}, pruned in _flush_loop
 SUSPICIOUS_TTL = 3 * 3600  # seconds a user stays suspicious
+LATE_AVATAR_USERS: dict[int, int] = {}  # {user_id: chat_id of the first message}, users with a running recheck_late_avatar
 ADMINS_CACHE: dict[int, set[int]] = {}  # {chat_id: {admin_user_id, ...}}
 PASSPORT_HASHES: set[int] = (
     set()

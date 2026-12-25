@@ -180,21 +180,31 @@ async def check_new_user(
     # no avatar on the first message (Telethon answered) and a fresh account:
     # spammers often set a spam avatar later and never write again, so check again in the background
     if is_new and profile and not profile["photo"] and u_id > 7700000000:
-        root.stats["late avatar queued"] += 1
-        asyncio.create_task(
-            recheck_late_avatar(
-                bot,
-                message,
-                db,
-                u_id,
-                c_id,
-                user_full_name,
-                username,
-                chat_name,
-                text,
-                passport_hash,
+        # already queued from another chat within the last 45 min: one recheck is enough.
+        # The log line is kept on purpose: data for the "quarantine" idea (IMPROVEMENTS.md)
+        if u_id in fl.LATE_AVATAR_USERS:
+            root.stats["late avatar repeat"] += 1
+            logger.warning(
+                f"Late avatar repeat: user={u_id} chat={c_id} first_chat={fl.LATE_AVATAR_USERS[u_id]}"
             )
-        )
+        else:
+            fl.LATE_AVATAR_USERS[u_id] = c_id
+            root.stats["late avatar queued"] += 1
+            logger.warning(f"Late avatar queued: user={u_id} chat={c_id}")
+            asyncio.create_task(
+                recheck_late_avatar(
+                    bot,
+                    message,
+                    db,
+                    u_id,
+                    c_id,
+                    user_full_name,
+                    username,
+                    chat_name,
+                    text,
+                    passport_hash,
+                )
+            )
     fl.PASSPORT_HASHES.add(passport_hash)
 
 
@@ -240,6 +250,8 @@ async def recheck_late_avatar(
                 return
     except Exception as e:
         await fl.send_error_log(f"Late avatar recheck failed: user={u_id} chat={c_id}: {e}")
+    finally:
+        fl.LATE_AVATAR_USERS.pop(u_id, None)
 
 
 @main_router.message(F.chat.type.in_({"group", "supergroup"}))
