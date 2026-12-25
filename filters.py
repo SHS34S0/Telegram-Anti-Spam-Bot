@@ -15,7 +15,7 @@ import httpx
 import config
 from config import HF_TOKEN, MODEL, API_URL, TIMEOUT
 import messages as msg
-from spam_patterns import BIO_SPAM_RE, RUS_CHARS, RUS_WORDS, WEIRD_CHARS_RE, CHANNEL_SPAM_RE
+from spam_patterns import BIO_SPAM_RE, RUS_CHARS, RUS_WORDS, WEIRD_CHARS_RE, CHANNEL_SPAM_RE, SYSTEM_SPAM_PROMPT
 from collections import deque
 import time
 from database import db_manager
@@ -569,7 +569,7 @@ async def is_spam(message: str) -> bool:
     body = {
         "model": MODEL,
         "messages": [
-            {"role": "system", "content": msg.PromtAI.SYSTEM_SPAM_PROMPT},
+            {"role": "system", "content": SYSTEM_SPAM_PROMPT},
             {"role": "user", "content": message},
         ],
         "max_tokens": 5,
