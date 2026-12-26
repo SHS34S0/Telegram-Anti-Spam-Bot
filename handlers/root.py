@@ -562,6 +562,10 @@ async def root_info(message: Message, bot: Bot):
     )
 )
 async def admin_settings(callback: CallbackQuery, bot: Bot):
+    """Buttons under the alert cards: Bot, Human, Skip, Add photo. Superadmin only."""
+    if callback.from_user.id != config.root:
+        await callback.answer()
+        return
     db = await db_manager.get_db()
     list_data = callback.data
     value = list_data.split(":")[1]
