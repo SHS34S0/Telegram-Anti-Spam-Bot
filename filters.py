@@ -638,6 +638,32 @@ async def change_user_status(user_id, status: int, reason: str | None = None):
         await send_error_log(f"Failed to update user status for user={user_id}: {e}")
 
 
+async def add_ai_check(user_id):
+    """Statistics: +1 to the number of this user's texts checked by AI."""
+    db: aiosqlite.Connection = await db_manager.get_db()
+    try:
+        await db.execute(
+            "UPDATE users_global SET ai_checks = COALESCE(ai_checks, 0) + 1 WHERE user_id = ?",
+            (user_id,),
+        )
+        await db.commit()
+    except Exception as e:
+        await send_error_log(f"Failed to save AI check for user={user_id}: {e}")
+
+
+async def save_trigger_reason(user_id, reason: str):
+    """Statistics: which filter banned or muted the user. Admin buttons don't change it."""
+    db: aiosqlite.Connection = await db_manager.get_db()
+    try:
+        await db.execute(
+            "UPDATE users_global SET trigger_reason = ? WHERE user_id = ?",
+            (reason, user_id),
+        )
+        await db.commit()
+    except Exception as e:
+        await send_error_log(f"Failed to save trigger reason for user={user_id}: {e}")
+
+
 async def get_user_lifespan(user_id, chat_id):
     """Return seconds since user first joined this chat, or None if not found in DB."""
     db: aiosqlite.Connection = await db_manager.get_db()

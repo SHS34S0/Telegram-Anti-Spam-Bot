@@ -213,6 +213,8 @@ async def user_info(
         )
         fl.SUSPICIOUS_USERS.pop(int(u_id), None)
         fl.GLOBAL_BANNED.add(u_id)
+        # first line of the card text is the filter name
+        await fl.save_trigger_reason(u_id, f"auto-ban: {text.strip().splitlines()[0]}")
         await utils.delete_user_history(bot, u_id)
 
         # Delete the message that triggered this alert
@@ -517,7 +519,7 @@ async def root_info(message: Message, bot: Bot):
                     f"  Підозрілі символи: <b>{stats['bad chars']}</b>\n"
                     f"  Канал у профілі: <b>{stats['bad channel']}</b>\n"
                     f"  Погане біо: <b>{stats['bad bio']}</b>\n"
-                    f"  AI: <b>{stats['premium work']}</b>\n"
+                    f"  AI: <b>{stats['ai']}</b>\n"
                     f"  AI на наступних повідомленнях: <b>{stats['ai later message']}</b>\n"
                     f"  Реакції: <b>{stats['reaction ban']}</b>\n\n"
                     f"🔇 <b>Мути: {stats['total mute']}</b>\n"

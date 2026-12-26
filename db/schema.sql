@@ -15,7 +15,9 @@ CREATE TABLE "users_global"
     "channel_id"       INTEGER, -- channel shown in the profile
     "channel_title"    TEXT,
     "channel_username" TEXT,
-    "gifts_count"      INTEGER
+    "gifts_count"      INTEGER,
+    "ai_checks"        INTEGER DEFAULT 0, -- texts of this user checked by AI, cached answers included (statistics)
+    "trigger_reason"   TEXT -- last filter that banned or muted the user; admin buttons don't change it (statistics)
 
 );
 

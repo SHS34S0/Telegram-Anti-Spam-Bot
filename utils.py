@@ -35,6 +35,10 @@ async def safe_delete(message):
 
 async def safe_ban(bot, chat_id, user_id, sec=0, reason: str | None = None):
     """Ban user from the chat. If sec > 0, ban is temporary (lifted after that many seconds)."""
+    # saved even if the bot is not admin here: the filter did fire. Users already in the blacklist
+    # keep the reason that put them there
+    if reason and user_id not in fl.GLOBAL_BANNED:
+        await fl.save_trigger_reason(user_id, reason)
     if not fl.bot_is_admin(chat_id):
         return
     try:
@@ -56,6 +60,8 @@ async def safe_ban(bot, chat_id, user_id, sec=0, reason: str | None = None):
 
 async def safe_mute(message, u_id, sec=0, reason: str | None = None):
     """Restrict user so they cannot send messages. sec=0 means until manually lifted."""
+    if reason and u_id not in fl.GLOBAL_BANNED:  # same as in safe_ban
+        await fl.save_trigger_reason(u_id, reason)
     if not fl.bot_is_admin(message.chat.id):
         return
     try:

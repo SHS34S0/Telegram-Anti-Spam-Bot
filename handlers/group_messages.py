@@ -148,8 +148,10 @@ async def check_new_user(
     # AI check for new users with high ID (fresh accounts), suspicious DC
     # (DC1/5 get here only with avatar older than 1 day) or avatar younger than 1 day
     if u_id > 7700000000 or dc_number in (1, 4, 5) or avatar_fresh:
+        if text:
+            await fl.add_ai_check(u_id)  # counted here: is_spam is cached and does not know the user
         if text and await fl.is_spam(text):
-            await utils.safe_ban(bot, c_id, u_id, reason="premium work")
+            await utils.safe_ban(bot, c_id, u_id, reason="ai")
             await utils.safe_delete(message)
             asyncio.create_task(
                 utils.send_timed_msg(
@@ -511,6 +513,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                 lifespan = await fl.get_user_lifespan(u_id, c_id)
                 if lifespan is not None and lifespan < 30 * 60:
                     fl.SUSPICIOUS_USERS[u_id][1] += 1
+                    await fl.add_ai_check(u_id)
                     if await fl.is_spam(text):
                         root.stats["ai later message"] += 1
                         # the user is already suspicious, so this alert is the second one:
