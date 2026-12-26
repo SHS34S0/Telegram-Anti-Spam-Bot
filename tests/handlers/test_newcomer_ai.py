@@ -34,6 +34,7 @@ def env():
         "handlers.group_messages.root.user_info": AsyncMock(),
         "filters.get_chat_settings": AsyncMock(return_value=SETTINGS),
         "filters.check_bot_admin": AsyncMock(),
+        "handlers.group_messages._get_admins": AsyncMock(),
         "filters.register_or_update_passport": AsyncMock(return_value=False),
         "filters.msg_count": AsyncMock(return_value=1),
         "filters.get_user_lifespan": AsyncMock(return_value=60),

@@ -14,6 +14,7 @@ import utils
 from config import TARGET_ID
 from database import db_manager
 from handlers import root
+from handlers.reports import _get_admins
 
 logger = logging.getLogger(__name__)
 
@@ -310,9 +311,13 @@ async def echo_handler(message: Message, bot: Bot) -> None:
         fl.MSG_HISTORY[u_id][c_id] = {}
     chat_name = message.chat.title or "Особисті повідомлення"
     settings = await fl.get_chat_settings(c_id)
-    # first message in this chat since restart — check if bot is still admin here
+    # first message in this chat since restart — check if bot is still admin here and load chat admins
     if c_id not in fl.BOT_IS_ADMIN:
         await fl.check_bot_admin(bot, c_id)
+        try:
+            await _get_admins(bot, c_id)  # fills fl.ADMINS_CACHE
+        except Exception as e:
+            await fl.send_error_log(f"Cannot get admin list for chat={c_id}: {e}")
     # caption is used when media has a text under it (photo, video, etc.)
     text = message.text or message.caption
     fl.MSG_HISTORY[u_id][c_id][message.message_id] = (
@@ -323,6 +328,10 @@ async def echo_handler(message: Message, bot: Bot) -> None:
     # active chats
     if c_id not in root.chats_info:
         root.chats_info[c_id] = chat_name
+
+    # chat admins are never checked. No settings = new chat: go on, so it gets registered below
+    if settings and u_id in fl.ADMINS_CACHE.get(c_id, set()):
+        return
 
     if u_id in fl.GLOBAL_BANNED:
         await utils.safe_delete(message)

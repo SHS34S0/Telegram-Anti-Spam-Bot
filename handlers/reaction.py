@@ -56,6 +56,9 @@ async def reaction_handler(reaction: MessageReactionUpdated, bot: Bot):
             if c_id in fl.REACTION_HISTORY[u_id]:
                 fl.REACTION_HISTORY[u_id][c_id].pop(reaction.message_id, None)
     # ==========================================================
+    # chat admins are never checked (their messages are not counted in chat_stats)
+    if u_id in fl.ADMINS_CACHE.get(c_id, set()):
+        return
     if await fl.msg_count(u_id, c_id) or already_seen:
         return
     # user is adding reactions, not removing
