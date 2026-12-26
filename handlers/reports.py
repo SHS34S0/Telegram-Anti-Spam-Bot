@@ -15,6 +15,7 @@ from aiogram.types import (
     ChatPermissions,
     InlineKeyboardButton,
     Message,
+    ReplyParameters,
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from utils import send_timed_msg
@@ -271,7 +272,7 @@ async def report_handler(message: Message, bot: Bot):
             reminder = await bot.send_message(
                 chat_id=chat_id,
                 text=msg.NormalMessage.rights_reminder,
-                reply_to_message_id=msg_id,
+                reply_parameters=ReplyParameters(message_id=msg_id),
             )
         except Exception as e:
             logger.warning(f"Rights reminder not sent: chat={chat_id} user={user_id}: {e}")

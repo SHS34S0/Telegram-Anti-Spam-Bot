@@ -74,7 +74,7 @@ async def test_replies_to_spam_once_a_week_and_deletes_own_message(db):
     await reports.report_handler(report(), bot)
     sent = reminders(bot)
     assert len(sent) == 1
-    assert sent[0]["chat_id"] == CHAT and sent[0]["reply_to_message_id"] == 77
+    assert sent[0]["chat_id"] == CHAT and sent[0]["reply_parameters"].message_id == 77
     bot.send_message.return_value.delete.assert_awaited_once()
 
     await db.execute(
