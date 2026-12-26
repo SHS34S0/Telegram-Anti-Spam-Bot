@@ -37,6 +37,14 @@ class NormalMessage:
 👉 @moderUA" Підпишись!
 """
 
+    # reply to reported spam in a chat where the bot has no admin rights (handlers/reports.py).
+    # The bot is an ordinary member there, so other anti-spam bots may delete its message: no @username,
+    # links, emoji or "see my profile" here, they look like spam
+    rights_reminder = (
+        "Я хотів автоматично видалити це повідомлення, але, на жаль, не маю на це прав у цьому чаті.\n\n"
+        "Якщо у вас є питання щодо моєї роботи, зв'яжіться з моїм автором."
+    )
+
 
 class SpamMessage:
     @staticmethod

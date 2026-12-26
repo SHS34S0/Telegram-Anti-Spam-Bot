@@ -54,7 +54,8 @@ CREATE TABLE "chat_links"
     "card_number"   INTEGER DEFAULT 1 CHECK ("card_number" IN (0, 1)),
     "emoji_checker" INTEGER DEFAULT 0 CHECK ("emoji_checker" IN (0, 1)),
     "reaction_spam" INTEGER DEFAULT 1 CHECK ("reaction_spam" IN (0, 1)),
-    "bot_is_admin"  INTEGER DEFAULT 1 CHECK ("bot_is_admin" IN (0, 1))
+    "bot_is_admin"  INTEGER DEFAULT 1 CHECK ("bot_is_admin" IN (0, 1)),
+    "rights_reminder_date" TIMESTAMP -- last "I have no rights" reply to reported spam, at most once in 7 days
 );
 
 CREATE TABLE "photo_hash"

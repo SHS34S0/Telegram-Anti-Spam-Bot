@@ -5,7 +5,9 @@ import time
 import aiosqlite
 import config
 from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramBadRequest
 import filters as fl
+import messages as msg
 from database import db_manager
 from aiogram.filters import Command
 from aiogram.types import (
@@ -241,6 +243,55 @@ async def report_handler(message: Message, bot: Bot):
                 delay=30,
             )
         )
+
+    # The bot has no admin rights here and the reported user is in the blacklist: tell the chat that
+    # the bot could have deleted this message. At most once in 7 days per chat
+    if user_id not in fl.GLOBAL_BANNED:
+        return
+    if chat_id not in fl.BOT_IS_ADMIN:  # first event in this chat since restart
+        await fl.check_bot_admin(bot, chat_id)
+    if fl.bot_is_admin(chat_id):
+        return
+    try:
+        # one query checks the pause and starts a new one, so two reports at once give one reminder
+        cursor = await db.execute(
+            """
+            UPDATE chat_links SET rights_reminder_date = CURRENT_TIMESTAMP
+            WHERE chat_id = ? AND (rights_reminder_date IS NULL
+                OR rights_reminder_date <= datetime('now', '-7 days'))
+            """,
+            (chat_id,),
+        )
+        await db.commit()
+        if cursor.rowcount != 1:
+            return
+        try:
+            # reply to the spam, not to the report command: another bot may delete the command.
+            # If the spam itself is already deleted, Telegram refuses the reply and the chat sees nothing
+            reminder = await bot.send_message(
+                chat_id=chat_id,
+                text=msg.NormalMessage.rights_reminder,
+                reply_to_message_id=msg_id,
+            )
+        except Exception as e:
+            logger.warning(f"Rights reminder not sent: chat={chat_id} user={user_id}: {e}")
+            # nobody saw it, so the next report may try again
+            await db.execute(
+                "UPDATE chat_links SET rights_reminder_date = NULL WHERE chat_id = ?",
+                (chat_id,),
+            )
+            await db.commit()
+            return
+        logger.warning(f"Rights reminder sent: chat={chat_id} ({chat_name}) user={user_id}")
+        await asyncio.sleep(3600)
+        # not safe_delete: it does nothing without admin rights, but a bot can always delete its own message
+        try:
+            await reminder.delete()
+        except TelegramBadRequest as e:
+            # an admin has already deleted it: not an error
+            logger.warning(f"Rights reminder already gone: chat={chat_id}: {e}")
+    except Exception as e:
+        await fl.send_error_log(f"Rights reminder failed: chat={chat_id} user={user_id}: {e}")
 
 
 # ─── Report action buttons ───────────────────────────────────────
