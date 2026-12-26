@@ -1,3 +1,4 @@
+import html
 import logging
 import time
 from collections import Counter
@@ -188,11 +189,17 @@ async def user_info(
     bot, c_id, u_id, user_full_name, chat_name, text, message_id: int | None = None
 ):
     """Send a moderation alert to the superadmin with user photo and inline buttons.
-    First alert: photo + buttons for manual review. Second alert (same user): auto-ban immediately."""
+    First alert: photo + buttons for manual review. Second alert (same user): auto-ban immediately,
+    then the same card with an auto-ban title."""
     photos = await bot.get_user_profile_photos(u_id, limit=1)
 
-    # Second alert for same user = auto-ban without sending photo again
-    if u_id in fl.SUSPICIOUS_USERS:
+    # user name and message text may contain "<", which breaks parse_mode="HTML"
+    title = f'⚠️ <a href="tg://user?id={u_id}">{html.escape(user_full_name)}</a>'
+    card_text = html.escape(text)
+
+    # Second alert for same user = auto-ban, the card below is sent as a notice
+    second_alert = u_id in fl.SUSPICIOUS_USERS
+    if second_alert:
         logger.warning(
             f"User {u_id} ({user_full_name}) triggered alert twice in {c_id}: {text}"
         )
@@ -214,28 +221,23 @@ async def user_info(
         except Exception as e:
             await fl.send_error_log(f"Auto-ban: failed to ban {u_id} ({user_full_name}) in {c_id}: {e}")
 
-        await bot.send_message(
-            chat_id=str(config.root),
-            text=f"🚫 <a href='tg://user?id={u_id}'>{user_full_name}</a> — авто-бан (повторне спрацювання)",
-            parse_mode="HTML",
-            reply_markup=moder_menu(u_id),
-        )
-        return
+        title = title.replace("⚠️", "🚫", 1) + " — авто-бан (повторне спрацювання)"
 
     if not photos.total_count:
         await bot.send_message(
             chat_id=str(config.root),
-            text=f"⚠️ <a href='tg://user?id={u_id}'>{user_full_name}</a>\nФільтр: {text}\n(Фото профілю відсутнє)",
+            text=f"{title}\nФільтр: {card_text}\n(Фото профілю відсутнє)",
             parse_mode="HTML",
             reply_markup=moder_menu(u_id),
         )
-        fl.SUSPICIOUS_USERS[u_id] = [time.time(), 0]  # [time added, AI checks of later messages]
+        if not second_alert:
+            fl.SUSPICIOUS_USERS[u_id] = [time.time(), 0]  # [time added, AI checks of later messages]
         return
 
     # if photo exists, continue
     photo = photos.photos[0][-1]
-    # skip if hash already in DB
-    if await fl.check_hash(bot, photo):
+    # skip if hash already in DB (but always report an auto-ban)
+    if not second_alert and await fl.check_hash(bot, photo):
         return
     photo_file_id = photo.file_id
     suffix = photo.file_unique_id[-3:]
@@ -254,15 +256,16 @@ async def user_info(
     )
 
     info_text = (
-        f'⚠️ <a href="tg://user?id={u_id}">{user_full_name}</a>\n'
+        f"{title}\n"
         f'Чат: <a href="https://t.me/c/{clean_c_id}">{chat_name}</a>\n'
         f"Suffix: <code>{suffix}</code>\n"
         f"Full hash: <code>{photo.file_unique_id}</code>\n"
-        f"Фільтр: {text}"
+        f"Фільтр: {card_text}"
     )
 
     # First alert — remember the user and send photo for manual review
-    fl.SUSPICIOUS_USERS[u_id] = [time.time(), 0]  # [time added, AI checks of later messages]
+    if not second_alert:
+        fl.SUSPICIOUS_USERS[u_id] = [time.time(), 0]  # [time added, AI checks of later messages]
 
     await bot.send_photo(
         chat_id=str(config.root),
