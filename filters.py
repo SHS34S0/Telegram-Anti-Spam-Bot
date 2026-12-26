@@ -15,7 +15,7 @@ import httpx
 import config
 from config import HF_TOKEN, MODEL, API_URL, TIMEOUT
 import messages as msg
-from spam_patterns import BIO_SPAM_RE, RUS_CHARS, RUS_WORDS, WEIRD_CHARS_RE, CHANNEL_SPAM_RE, SYSTEM_SPAM_PROMPT
+from spam_patterns import BIO_SPAM_RE, RUS_CHARS, RUS_WORDS, WEIRD_CHARS_RE, CHANNEL_SPAM_RE, CHANNEL_FANCY_RE, SYSTEM_SPAM_PROMPT
 from collections import deque
 import time
 from database import db_manager
@@ -277,7 +277,8 @@ def has_weird_chars(text):
 
 
 def has_spam_channel(profile):
-    """Return True if the channel shown in the user's profile has a spam word in its title.
+    """Return True if the channel shown in the user's profile has a spam word in its title,
+    "fancy" if the title is decorated like the spam farm's ones and the avatar is on DC1/4/5.
     profile: result of mtproto.get_profile (None if Telethon failed)."""
     if not profile or not profile["channel_title"]:
         return False
@@ -285,6 +286,8 @@ def has_spam_channel(profile):
     squeezed = re.sub(r"(\w)\1{2,}", r"\1", profile["channel_title"])
     if CHANNEL_SPAM_RE.search(squeezed):
         return True
+    if profile["dc"] in (1, 4, 5) and CHANNEL_FANCY_RE.search(profile["channel_title"]):
+        return "fancy"
     return False
 
 

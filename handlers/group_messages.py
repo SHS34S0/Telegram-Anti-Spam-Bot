@@ -99,7 +99,8 @@ async def check_new_user(
         return
     # spam word in the profile channel title or in bio: global ban
     ban_reason = None
-    if fl.has_spam_channel(profile):
+    spam_channel = fl.has_spam_channel(profile)
+    if spam_channel:
         ban_reason = "bad channel"
     elif await fl.check_user_bio(bot, u_id, profile):
         ban_reason = "bad bio"
@@ -113,6 +114,19 @@ async def check_new_user(
         )
         fl.GLOBAL_BANNED.add(int(u_id))
         await utils.delete_user_history(bot, u_id)
+        # TEMPORARY (added 2026-12-26): card for the new "fancy" title rule only, so the owner can
+        # check it and unban a mistake with the Human button. Remove this block once the rule is proven
+        if spam_channel == "fancy":
+            await root.user_info(
+                bot,
+                c_id,
+                u_id,
+                user_full_name,
+                chat_name,
+                f"Оформлення каналу (вже забанено)\nКанал: {profile['channel_title']}\nDC {dc_number}\n{mtproto.avatar_age_text(profile)}{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
+                avatar=avatar,
+                reason="Оформлення каналу",
+            )
         return
     # DC1/5 with fresh avatar: mute in this chat only (after the ban checks above, so a spam
     # channel or bio gets a ban, not just a mute); the alert below counts,
