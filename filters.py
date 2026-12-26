@@ -33,7 +33,7 @@ LINKS_HISTORY = {}
 GLOBAL_BANNED = set()
 REACTION_HISTORY = {}
 MSG_HISTORY = {}
-SUSPICIOUS_USERS: dict[int, list] = {}  # {user_id: [time added, AI checks of later messages]}, pruned in _flush_loop
+SUSPICIOUS_USERS: dict[int, float] = {}  # {user_id: time added}, pruned in _flush_loop
 SUSPICIOUS_TTL = 3 * 3600  # seconds a user stays suspicious
 LATE_AVATAR_USERS: dict[int, int] = {}  # {user_id: chat_id of the first message}, users with a running recheck_late_avatar
 ADMINS_CACHE: dict[int, set[int]] = {}  # {chat_id: {admin_user_id, ...}}
@@ -602,7 +602,7 @@ async def send_remote_log(token, admin_id, action, *, message=None, user_id=None
 async def is_spam(message: str) -> bool:
     """Send message to HuggingFace LLM and return True if the model says it is spam.
     Called for new users with a target ID, DC1/4/5 or a fresh avatar, and for later messages
-    of suspicious newcomers (see handlers/group_messages.py).
+    of all newcomers (see handlers/group_messages.py).
     Answers are cached by text; on an error False is returned but not cached."""
     headers = {
         "Authorization": f"Bearer {HF_TOKEN}",

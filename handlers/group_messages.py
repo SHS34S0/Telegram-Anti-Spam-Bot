@@ -533,19 +533,19 @@ async def echo_handler(message: Message, bot: Bot) -> None:
             )
 
         else:
-            # a user from the suspicious list (got a superadmin alert) who first wrote in this chat
-            # less than 30 min ago: the AI checks up to 5 later messages too (spam often comes in the
-            # 2nd or 3rd message, after a harmless first one). The limit of 5 keeps one user
-            # from making endless AI requests
-            if text and u_id in fl.SUSPICIOUS_USERS and fl.SUSPICIOUS_USERS[u_id][1] < 5:
+            # any user who first wrote in this chat less than 30 min ago: the AI checks messages 2-5
+            # too (spam often comes in the 2nd or 3rd message, after a harmless first one).
+            # Not for bots: channels and anonymous admins also write from shared bot accounts
+            messages = fl.MSG_HISTORY.get(u_id, {}).get(c_id, {})
+            if text and len(messages) <= 5 and not message.from_user.is_bot:
                 lifespan = await fl.get_user_lifespan(u_id, c_id)
                 if lifespan is not None and lifespan < 30 * 60:
-                    fl.SUSPICIOUS_USERS[u_id][1] += 1
                     await fl.add_ai_check(u_id)
-                    if await fl.is_spam(text):
+                    if await fl.is_spam(text) and u_id not in fl.GLOBAL_BANNED:
                         root.stats["ai later message"] += 1
-                        # the user is already suspicious, so this alert is the second one:
-                        # user_info bans them globally and sends the card to root
+                        # user_info bans only suspicious users, so mark the user as suspicious first
+                        if u_id not in fl.SUSPICIOUS_USERS:
+                            fl.SUSPICIOUS_USERS[u_id] = time.time()
                         await root.user_info(
                             bot,
                             c_id,

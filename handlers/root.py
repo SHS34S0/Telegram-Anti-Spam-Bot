@@ -254,7 +254,7 @@ async def user_info(
             reply_markup=moder_menu(u_id),
         )
         if not second_alert:
-            fl.SUSPICIOUS_USERS[u_id] = [time.time(), 0]  # [time added, AI checks of later messages]
+            fl.SUSPICIOUS_USERS[u_id] = time.time()
         return
 
     # skip if hash already in DB (but always report an auto-ban)
@@ -274,7 +274,7 @@ async def user_info(
 
     # First alert — remember the user and send photo for manual review
     if not second_alert:
-        fl.SUSPICIOUS_USERS[u_id] = [time.time(), 0]  # [time added, AI checks of later messages]
+        fl.SUSPICIOUS_USERS[u_id] = time.time()
 
     await bot.send_photo(
         chat_id=str(config.root),
