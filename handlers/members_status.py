@@ -83,5 +83,6 @@ async def track_manual_bans(event: ChatMemberUpdated, bot: Bot):
                 user_banned,
                 user_full_name,
                 chat_name,
-                f"\n🤲 Ручний бан користувача з ід {user_banned}\nЧас підписки {lifespan / 60:.1f} хвилин{last_msg}",
+                # first line is saved to trigger_reason on auto-ban: keep it the same for all users
+                f"Ручний бан адміном\n🤲 ID {user_banned}\nЧас підписки {lifespan / 60:.1f} хвилин{last_msg}",
             )

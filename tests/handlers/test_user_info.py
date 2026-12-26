@@ -1,11 +1,12 @@
 import io
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from PIL import Image
 
 import filters as fl
 from handlers import root
+from handlers.members_status import track_manual_bans
 
 U_ID = 555
 C_ID = -100123
@@ -36,7 +37,7 @@ def bot():
 
 
 async def alert(bot, text="AI", avatar=None):
-    await root.user_info(bot, C_ID, U_ID, "Name <3", "Chat", text, avatar=avatar)
+    await root.user_info(bot, C_ID, U_ID, "Name <3", "Chat <3", text, avatar=avatar)
 
 
 @pytest.mark.asyncio
@@ -44,7 +45,9 @@ async def test_first_alert_does_not_ban(bot):
     await alert(bot)
     bot.ban_chat_member.assert_not_called()
     assert U_ID in fl.SUSPICIOUS_USERS
-    assert "авто-бан" not in bot.send_photo.call_args.kwargs["caption"]
+    caption = bot.send_photo.call_args.kwargs["caption"]
+    assert "авто-бан" not in caption
+    assert 'href="https://t.me/c/123/999999999"' in caption
 
 
 @pytest.mark.asyncio
@@ -60,7 +63,7 @@ async def test_second_alert_bans_and_sends_photo(bot):
     assert bot.send_photo.call_count == 2
     caption = bot.send_photo.call_args.kwargs["caption"]
     assert "авто-бан" in caption
-    assert "a &lt; b" in caption and "Name &lt;3" in caption
+    assert "a &lt; b" in caption and "Name &lt;3" in caption and "Chat &lt;3" in caption
 
 
 @pytest.mark.asyncio
@@ -72,6 +75,7 @@ async def test_second_alert_without_photo(bot):
     bot.send_photo.assert_not_called()
     card = bot.send_message.call_args.kwargs["text"]
     assert "авто-бан" in card and "Фото профілю відсутнє" in card
+    assert "Chat &lt;3" in card
     assert U_ID not in fl.SUSPICIOUS_USERS
 
 
@@ -92,3 +96,34 @@ async def test_telethon_failed_card_still_sent(bot):
     await alert(bot)
     assert "Фото не вдалося отримати" in bot.send_message.call_args.kwargs["text"]
     assert U_ID in fl.SUSPICIOUS_USERS
+
+
+@pytest.mark.asyncio
+async def test_manual_ban_reason_saved_only_for_suspicious_user(bot):
+    event = MagicMock()
+    event.chat.id = C_ID
+    event.chat.title = "Chat"
+    event.new_chat_member.status = "kicked"
+    event.new_chat_member.user.id = U_ID
+    event.new_chat_member.user.full_name = "Name"
+    event.old_chat_member.status = "member"
+    with (
+        patch("handlers.members_status.db_manager.get_db", AsyncMock()),
+        patch("handlers.members_status.fl.get_user_lifespan", AsyncMock(return_value=300)),
+    ):
+        # not suspicious yet: only a card, nothing in the database
+        await track_manual_bans(event, bot)
+        fl.save_trigger_reason.assert_not_called()
+        assert U_ID not in fl.GLOBAL_BANNED
+        # already suspicious: global ban with a short reason
+        await track_manual_bans(event, bot)
+    fl.save_trigger_reason.assert_called_once_with(U_ID, "auto-ban: Ручний бан адміном")
+    assert U_ID in fl.GLOBAL_BANNED
+
+
+@pytest.mark.asyncio
+async def test_card_shows_dc_number_but_general_reason_is_saved(bot):
+    await alert(bot)
+    await root.user_info(bot, C_ID, U_ID, "Name", "Chat", "DC 5\ntext", reason="Поганий DC")
+    assert "Фільтр: DC 5" in bot.send_photo.call_args.kwargs["caption"]
+    fl.save_trigger_reason.assert_called_once_with(U_ID, "auto-ban: Поганий DC")

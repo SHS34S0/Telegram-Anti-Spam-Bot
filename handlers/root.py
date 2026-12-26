@@ -196,14 +196,21 @@ async def user_info(
     text,
     message_id: int | None = None,
     avatar: io.BytesIO | None = None,
+    reason: str | None = None,
 ):
     """Send a moderation alert to the superadmin with user photo and inline buttons.
     First alert: photo + buttons for manual review. Second alert (same user): auto-ban immediately,
     then the same card with an auto-ban title.
-    avatar: photo already downloaded by the new-user checks; if None, it is taken via Telethon."""
-    # user name and message text may contain "<", which breaks parse_mode="HTML"
+    avatar: photo already downloaded by the new-user checks; if None, it is taken via Telethon.
+    reason: filter name for the database on auto-ban; if None, the first line of the card text."""
+    # user name, chat name and message text may contain "<", which breaks parse_mode="HTML"
     title = f'⚠️ <a href="tg://user?id={u_id}">{html.escape(user_full_name)}</a>'
     card_text = html.escape(text)
+    clean_c_id = (
+        str(c_id).replace("-100", "", 1) if str(c_id).startswith("-100") else str(c_id)
+    )
+    # phones don't open t.me/c/<chat> without a message number; a number that doesn't exist opens the chat
+    chat_line = f'Чат: <a href="https://t.me/c/{clean_c_id}/999999999">{html.escape(chat_name)}</a>'
 
     # Second alert for same user = auto-ban, the card below is sent as a notice
     second_alert = u_id in fl.SUSPICIOUS_USERS
@@ -213,8 +220,7 @@ async def user_info(
         )
         fl.SUSPICIOUS_USERS.pop(int(u_id), None)
         fl.GLOBAL_BANNED.add(u_id)
-        # first line of the card text is the filter name
-        await fl.save_trigger_reason(u_id, f"auto-ban: {text.strip().splitlines()[0]}")
+        await fl.save_trigger_reason(u_id, f"auto-ban: {reason or text.strip().splitlines()[0]}")
         await utils.delete_user_history(bot, u_id)
 
         # Delete the message that triggered this alert
@@ -243,7 +249,7 @@ async def user_info(
     if avatar is None:
         await bot.send_message(
             chat_id=str(config.root),
-            text=f"{title}\nФільтр: {card_text}\n({no_photo_text})",
+            text=f"{title}\n{chat_line}\nФільтр: {card_text}\n({no_photo_text})",
             parse_mode="HTML",
             reply_markup=moder_menu(u_id),
         )
@@ -260,13 +266,9 @@ async def user_info(
     loop = asyncio.get_running_loop()
     photo_phash = await loop.run_in_executor(None, _get_phash_str, avatar)
 
-    clean_c_id = (
-        str(c_id).replace("-100", "", 1) if str(c_id).startswith("-100") else str(c_id)
-    )
-
     info_text = (
         f"{title}\n"
-        f'Чат: <a href="https://t.me/c/{clean_c_id}">{chat_name}</a>\n'
+        f"{chat_line}\n"
         f"Фільтр: {card_text}"
     )
 
@@ -447,7 +449,7 @@ async def root_info(message: Message, bot: Bot):
                 else:
                     status = "✅ всі права"
                 chats_text += (
-                    f'{index} <a href="https://t.me/c/{clean_c_id}">{chat_name}</a> — {status}\n'
+                    f'{index} <a href="https://t.me/c/{clean_c_id}/999999999">{html.escape(chat_name)}</a> — {status}\n'
                 )
             await bot.send_message(
                 chat_id=str(config.root),

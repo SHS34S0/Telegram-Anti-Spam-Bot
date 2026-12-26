@@ -3,7 +3,8 @@
 It listens to updates but has no handlers: that is how it learns each user's
 access_hash, without which Telegram rejects requests about the user.
 All bot actions (bans, mutes, messages) stay in aiogram.
-If anything here fails, callers get None and use the old Bot API way.
+If anything here fails, callers get None: the spam checks then use the old Bot API way,
+superadmin cards are sent without a photo.
 """
 
 import asyncio

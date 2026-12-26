@@ -128,6 +128,7 @@ async def check_new_user(
             chat_name,
             f"DC {dc_number}\n{mtproto.avatar_age_text(profile)}🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
             avatar=avatar,
+            reason="Поганий DC",
         )
         asyncio.create_task(
             utils.send_timed_msg(
@@ -183,6 +184,7 @@ async def check_new_user(
             f"DC {dc_number} (пройшов усі фільтри)\n{mtproto.avatar_age_text(profile)}\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
             message.message_id,
             avatar=avatar,
+            reason="Підозрілий DC",
         )
     # no avatar on the first message (Telethon answered) and a fresh account:
     # spammers often set a spam avatar later and never write again, so check again in the background
@@ -413,7 +415,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     u_id,
                     user_full_name,
                     chat_name,
-                    f"emoji checker\n\n{(text or 'Медіа')[:200]}",
+                    f"emoji checker\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
                 )
                 asyncio.create_task(
                     utils.send_timed_msg(
@@ -430,7 +432,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                     u_id,
                     user_full_name,
                     chat_name,
-                    f"emoji checker\n\n{(text or 'Медіа')[:200]}",
+                    f"emoji checker\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
                 )
                 # mute
                 await utils.safe_mute(message, u_id, reason="emoji checker")
@@ -524,7 +526,7 @@ async def echo_handler(message: Message, bot: Bot) -> None:
                             u_id,
                             user_full_name,
                             chat_name,
-                            f"AI (не перше повідомлення)\n{fl.generate_message_link(message)}\n\n{text[:200]}",
+                            f"AI\n{fl.generate_message_link(message)}\n\n{text[:200]}",
                             message.message_id,
                         )
                         return

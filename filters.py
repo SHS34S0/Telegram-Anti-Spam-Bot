@@ -561,7 +561,8 @@ async def send_remote_log(token, admin_id, action, *, message=None, user_id=None
 @alru_cache(maxsize=512)
 async def is_spam(message: str) -> bool:
     """Send message to HuggingFace LLM and return True if the model says it is spam.
-    Used only for premium accounts with high user IDs (likely new fake accounts)."""
+    Called for new users with a high ID, DC1/4/5 or a fresh avatar, and for later messages
+    of suspicious newcomers (see handlers/group_messages.py)."""
     headers = {
         "Authorization": f"Bearer {HF_TOKEN}",
         "Content-Type": "application/json",
