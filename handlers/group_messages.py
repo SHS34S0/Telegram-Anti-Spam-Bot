@@ -11,6 +11,7 @@ import filters as fl
 import messages as msg
 import mtproto
 import utils
+from config import TARGET_ID
 from database import db_manager
 from handlers import root
 
@@ -160,9 +161,9 @@ async def check_new_user(
             f"Фото\n{mtproto.avatar_age_text(profile)}⛔️⛔️⛔️⛔️⛔️⛔️\n{fl.generate_message_link(message)}\n\n{(text or '')[:200]}",
             avatar=avatar,
         )
-    # AI check for new users with high ID (fresh accounts), suspicious DC
+    # AI check for new users: target ID, suspicious DC
     # (DC1/5 get here only with avatar older than 1 day) or avatar younger than 1 day
-    if u_id > 7700000000 or dc_number in (1, 4, 5) or avatar_fresh:
+    if u_id > TARGET_ID or dc_number in (1, 4, 5) or avatar_fresh:
         if text:
             await fl.add_ai_check(u_id)  # counted here: is_spam is cached and does not know the user
         if text and await fl.is_spam(text):
@@ -200,9 +201,9 @@ async def check_new_user(
             avatar=avatar,
             reason="Підозрілий DC",
         )
-    # no avatar on the first message (Telethon answered) and a fresh account:
+    # no avatar on the first message (Telethon answered) and a target ID:
     # spammers often set a spam avatar later and never write again, so check again in the background
-    if is_new and profile and not profile["photo"] and u_id > 7700000000:
+    if is_new and profile and not profile["photo"] and u_id > TARGET_ID:
         # already queued from another chat within the last 25 min: one recheck is enough.
         # The log line is kept on purpose: data for the "quarantine" idea (IMPROVEMENTS.md)
         if u_id in fl.LATE_AVATAR_USERS:

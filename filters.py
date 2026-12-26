@@ -564,7 +564,7 @@ async def send_remote_log(token, admin_id, action, *, message=None, user_id=None
 @alru_cache(maxsize=512)
 async def is_spam(message: str) -> bool:
     """Send message to HuggingFace LLM and return True if the model says it is spam.
-    Called for new users with a high ID, DC1/4/5 or a fresh avatar, and for later messages
+    Called for new users with a target ID, DC1/4/5 or a fresh avatar, and for later messages
     of suspicious newcomers (see handlers/group_messages.py).
     Answers are cached by text; on an error False is returned but not cached."""
     headers = {

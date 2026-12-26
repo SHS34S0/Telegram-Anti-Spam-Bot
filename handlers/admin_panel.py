@@ -61,7 +61,22 @@ async def check_admin_groups(db, user_id):
     return chat_ids
 
 
+# columns of chat_links that the ON/OFF buttons may change
+ALLOWED_FEATURES = {
+    "stop_channel",
+    "stop_links",
+    "card_number",
+    "rus_language",
+    "stop_word",
+    "emoji_checker",
+    "reaction_spam",
+}
+
+
 async def edit_setting(db, chat_id, feature, status):
+    # a column name can't be passed as "?", so only known names are accepted
+    if feature not in ALLOWED_FEATURES:
+        return
     await db.execute(
         f"UPDATE chat_links SET {feature} = ? WHERE chat_id = ?",
         (status, chat_id),
