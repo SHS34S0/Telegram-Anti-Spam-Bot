@@ -127,6 +127,7 @@ async def check_new_user(
             user_full_name,
             chat_name,
             f"DC {dc_number}\n{mtproto.avatar_age_text(profile)}🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
+            avatar=avatar,
         )
         asyncio.create_task(
             utils.send_timed_msg(
@@ -142,6 +143,7 @@ async def check_new_user(
             user_full_name,
             chat_name,
             f"Фото\n{mtproto.avatar_age_text(profile)}⛔️⛔️⛔️⛔️⛔️⛔️\n{fl.generate_message_link(message)}\n\n{(text or '')[:200]}",
+            avatar=avatar,
         )
     # AI check for new users with high ID (fresh accounts), suspicious DC
     # (DC1/5 get here only with avatar older than 1 day) or avatar younger than 1 day
@@ -161,6 +163,7 @@ async def check_new_user(
                 user_full_name,
                 chat_name,
                 f"AI\n{mtproto.avatar_age_text(profile)}🚫🚫🚫🚫🚫🚫🚫🚫🚫🚫\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
+                avatar=avatar,
             )
             fl.GLOBAL_BANNED.add(int(u_id))
             await utils.delete_user_history(bot, u_id)
@@ -177,6 +180,7 @@ async def check_new_user(
             chat_name,
             f"DC {dc_number} (пройшов усі фільтри)\n{mtproto.avatar_age_text(profile)}\n{fl.generate_message_link(message)}\n\n{(text or 'Медіа')[:200]}",
             message.message_id,
+            avatar=avatar,
         )
     # no avatar on the first message (Telethon answered) and a fresh account:
     # spammers often set a spam avatar later and never write again, so check again in the background

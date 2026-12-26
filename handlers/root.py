@@ -8,6 +8,7 @@ from pympler import asizeof
 from aiogram import Bot, F, Router
 import aiosqlite
 import filters as fl
+import mtproto
 import utils
 from database import db_manager
 import io
@@ -16,6 +17,7 @@ import imagehash
 from PIL import Image
 
 from aiogram.types import (
+    BufferedInputFile,
     Message,
     CallbackQuery,
     InlineKeyboardButton,
@@ -186,13 +188,19 @@ def _get_phash_str(bio):
 
 
 async def user_info(
-    bot, c_id, u_id, user_full_name, chat_name, text, message_id: int | None = None
+    bot,
+    c_id,
+    u_id,
+    user_full_name,
+    chat_name,
+    text,
+    message_id: int | None = None,
+    avatar: io.BytesIO | None = None,
 ):
     """Send a moderation alert to the superadmin with user photo and inline buttons.
     First alert: photo + buttons for manual review. Second alert (same user): auto-ban immediately,
-    then the same card with an auto-ban title."""
-    photos = await bot.get_user_profile_photos(u_id, limit=1)
-
+    then the same card with an auto-ban title.
+    avatar: photo already downloaded by the new-user checks; if None, it is taken via Telethon."""
     # user name and message text may contain "<", which breaks parse_mode="HTML"
     title = f'⚠️ <a href="tg://user?id={u_id}">{html.escape(user_full_name)}</a>'
     card_text = html.escape(text)
@@ -223,10 +231,17 @@ async def user_info(
 
         title = title.replace("⚠️", "🚫", 1) + " — авто-бан (повторне спрацювання)"
 
-    if not photos.total_count:
+    no_photo_text = "Фото профілю відсутнє"
+    if avatar is None:
+        profile = await mtproto.get_profile(u_id)
+        avatar = await mtproto.download_avatar(profile)
+        if profile is None or profile["photo"]:
+            no_photo_text = "Фото не вдалося отримати"
+
+    if avatar is None:
         await bot.send_message(
             chat_id=str(config.root),
-            text=f"{title}\nФільтр: {card_text}\n(Фото профілю відсутнє)",
+            text=f"{title}\nФільтр: {card_text}\n({no_photo_text})",
             parse_mode="HTML",
             reply_markup=moder_menu(u_id),
         )
@@ -234,22 +249,14 @@ async def user_info(
             fl.SUSPICIOUS_USERS[u_id] = [time.time(), 0]  # [time added, AI checks of later messages]
         return
 
-    # if photo exists, continue
-    photo = photos.photos[0][-1]
     # skip if hash already in DB (but always report an auto-ban)
-    if not second_alert and await fl.check_hash(bot, photo):
+    if not second_alert and await fl.check_hash_bytes(avatar):
         return
-    photo_file_id = photo.file_id
-    suffix = photo.file_unique_id[-3:]
 
-    # download and calculate phash
-    file = await bot.get_file(photo_file_id)
-    bio = io.BytesIO()
-    await bot.download_file(file.file_path, bio)
-    bio.seek(0)
-
+    # hash for the "add photo" button
+    avatar.seek(0)
     loop = asyncio.get_running_loop()
-    photo_phash = await loop.run_in_executor(None, _get_phash_str, bio)
+    photo_phash = await loop.run_in_executor(None, _get_phash_str, avatar)
 
     clean_c_id = (
         str(c_id).replace("-100", "", 1) if str(c_id).startswith("-100") else str(c_id)
@@ -258,8 +265,6 @@ async def user_info(
     info_text = (
         f"{title}\n"
         f'Чат: <a href="https://t.me/c/{clean_c_id}">{chat_name}</a>\n'
-        f"Suffix: <code>{suffix}</code>\n"
-        f"Full hash: <code>{photo.file_unique_id}</code>\n"
         f"Фільтр: {card_text}"
     )
 
@@ -269,7 +274,7 @@ async def user_info(
 
     await bot.send_photo(
         chat_id=str(config.root),
-        photo=photo_file_id,
+        photo=BufferedInputFile(avatar.getvalue(), filename="avatar.jpg"),
         caption=info_text,
         reply_markup=moder_menu(u_id, photo_phash),
         parse_mode="HTML",
