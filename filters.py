@@ -562,7 +562,8 @@ async def send_remote_log(token, admin_id, action, *, message=None, user_id=None
 async def is_spam(message: str) -> bool:
     """Send message to HuggingFace LLM and return True if the model says it is spam.
     Called for new users with a high ID, DC1/4/5 or a fresh avatar, and for later messages
-    of suspicious newcomers (see handlers/group_messages.py)."""
+    of suspicious newcomers (see handlers/group_messages.py).
+    Answers are cached by text; on an error False is returned but not cached."""
     headers = {
         "Authorization": f"Bearer {HF_TOKEN}",
         "Content-Type": "application/json",
@@ -582,12 +583,14 @@ async def is_spam(message: str) -> bool:
                 API_URL, headers=headers, json=body, timeout=TIMEOUT
             )
             if not response.is_success:
+                is_spam.cache_invalidate(message)  # no answer: ask again next time
                 await send_error_log(f"AI API error {response.status_code}: {response.text}")
                 return False
             data = response.json()
             answer = data["choices"][0]["message"]["content"].strip().upper()
             return "SPAM" in answer
         except Exception as e:
+            is_spam.cache_invalidate(message)
             await send_error_log(f"AI analysis failed: {e}: {message[:100]!r}")
             return False
 
