@@ -1,5 +1,6 @@
 import re
 import asyncio
+import base64
 import os
 import uuid
 from nudenet import NudeDetector  # type: ignore[import-untyped]
@@ -15,7 +16,7 @@ import httpx
 import config
 from config import HF_TOKEN, MODEL, API_URL, TIMEOUT
 import messages as msg
-from spam_patterns import BIO_SPAM_RE, RUS_CHARS, RUS_WORDS, WEIRD_CHARS_RE, CHANNEL_SPAM_RE, CHANNEL_FANCY_RE, SYSTEM_SPAM_PROMPT
+from spam_patterns import BIO_SPAM_RE, RUS_CHARS, RUS_WORDS, WEIRD_CHARS_RE, CHANNEL_SPAM_RE, CHANNEL_FANCY_RE, SYSTEM_SPAM_PROMPT, PHOTO_PROMPT
 from collections import deque
 import time
 from database import db_manager
@@ -203,6 +204,42 @@ async def check_user_avatar(bot, user_id: int, avatar=None):
             os.remove(file_path)
 
     return False
+
+
+async def check_photo_ai(avatar: io.BytesIO) -> str | None:
+    """Ask the AI model about a photo flagged by NudeNet.
+    Returns "EXPLICIT", "SUGGESTIVE" or "NORMAL", None on an error or an unclear answer."""
+    photo = base64.b64encode(avatar.getvalue()).decode()
+    body = {
+        "model": MODEL,
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": PHOTO_PROMPT},
+                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{photo}"}},
+                ],
+            }
+        ],
+        "max_tokens": 8,
+        "temperature": 0,
+    }
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                API_URL, headers={"Authorization": f"Bearer {HF_TOKEN}"}, json=body, timeout=TIMEOUT
+            )
+        if not response.is_success:
+            await send_error_log(f"Photo AI error {response.status_code}: {response.text[:300]}")
+            return None
+        answer = response.json()["choices"][0]["message"]["content"].strip().upper()
+    except Exception as e:
+        await send_error_log(f"Photo AI failed: {e!r}")
+        return None
+    for verdict in ("EXPLICIT", "SUGGESTIVE", "NORMAL"):
+        if answer.startswith(verdict):
+            return verdict
+    return None
 
 
 async def register_or_update_passport(user_id, full_name, username, profile=None) -> bool:

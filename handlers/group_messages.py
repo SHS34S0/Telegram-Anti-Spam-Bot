@@ -152,13 +152,24 @@ async def check_new_user(
         )
         return
     if await fl.check_user_avatar(bot, message.from_user.id, avatar):
+        # trial since 2026-12-26: AI looks at the same photo, its advice is only written in the card,
+        # nobody is banned for it. After a week the owner compares the advice with the bans
+        verdict = await fl.check_photo_ai(avatar) if avatar else None
+        if verdict == "EXPLICIT":
+            advice = "відверте → варто забанити"
+        elif verdict == "SUGGESTIVE":
+            advice = "спокусливе → варто забанити"
+        elif verdict == "NORMAL":
+            advice = "нормальне → не банити"
+        else:
+            advice = "немає відповіді → глянь сам"
         await root.user_info(
             bot,
             c_id,
             u_id,
             user_full_name,
             chat_name,
-            f"Фото\n{mtproto.avatar_age_text(profile)}⛔️⛔️⛔️⛔️⛔️⛔️\n{fl.generate_message_link(message)}\n\n{(text or '')[:200]}",
+            f"Фото\n🤖 AI: {advice}\n{mtproto.avatar_age_text(profile)}⛔️⛔️⛔️⛔️⛔️⛔️\n{fl.generate_message_link(message)}\n\n{(text or '')[:200]}",
             avatar=avatar,
         )
     # AI check for new users: target ID, suspicious DC
