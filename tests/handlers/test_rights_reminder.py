@@ -96,6 +96,17 @@ async def test_silent_if_admin_or_not_in_blacklist(db):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("can_ban, expected", [(False, 1), (True, 0)])
+async def test_admin_without_rights_is_reminded(db, can_ban, expected):
+    bot = AsyncMock()
+    fl.BOT_IS_ADMIN[CHAT] = True
+    fl.BOT_RIGHTS[CHAT] = {"delete": False, "ban": can_ban}
+    await reports.report_handler(report(), bot)
+    fl.BOT_RIGHTS.pop(CHAT)
+    assert len(reminders(bot)) == expected
+
+
+@pytest.mark.asyncio
 async def test_failed_reply_does_not_use_up_the_week(db):
     bot = AsyncMock()
     bot.send_message.side_effect = Exception("message to be replied not found")

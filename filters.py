@@ -761,5 +761,9 @@ async def remember_bot_member(chat_id, member):
 
 
 def bot_is_admin(chat_id) -> bool:
-    """True if bot is admin in this chat, or if status is not known yet."""
+    """True if bot is admin in this chat, or if status is not known yet.
+    An admin with neither delete nor ban rights can't do anything, so it counts as not admin."""
+    rights = BOT_RIGHTS.get(chat_id)
+    if rights and not rights["delete"] and not rights["ban"]:
+        return False
     return BOT_IS_ADMIN.get(chat_id, True)
