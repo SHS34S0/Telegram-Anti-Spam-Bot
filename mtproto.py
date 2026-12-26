@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 
 from async_lru import alru_cache
 from telethon import TelegramClient
+from telethon.errors import FloodWaitError
 from telethon.tl.functions.users import GetFullUserRequest
 from telethon.tl.types import Photo
 
@@ -51,16 +52,32 @@ async def stop():
 
 # 5 s cache: simultaneous requests about one user wait for the first answer instead of
 # each asking Telegram (23.12.2026: 21 requests in 0.3 s → FloodWait). Short on purpose:
-# the late avatar recheck and a first message in another chat must see a fresh profile
+# the late avatar recheck and a first message in another chat must see a fresh profile.
+# The 5 s are counted after the answer, so the retry below is inside the same cached call:
+# everyone who asked meanwhile waits for it and gets the same result
 @alru_cache(maxsize=1000, ttl=5)
 async def get_profile(u_id):
-    """One request: bio, avatar DC, avatar upload date, gifts and profile channel. None if Telethon failed."""
+    """One request: bio, avatar DC, avatar upload date, gifts and profile channel.
+    If it fails, one more try after 2 s. None if Telethon failed."""
     if client is None or not client.is_connected():
+        logger.warning(f"MTProto: not connected, no profile for user={u_id}")
         return None
-    try:
-        full = await asyncio.wait_for(client(GetFullUserRequest(u_id)), timeout=5)
-    except Exception as e:
-        logger.warning(f"MTProto: profile failed for user={u_id}: {type(e).__name__}: {e}")
+    full = None
+    for attempt in (1, 2):
+        try:
+            full = await asyncio.wait_for(client(GetFullUserRequest(u_id)), timeout=5)
+            break
+        except Exception as e:
+            logger.warning(
+                f"MTProto: profile failed for user={u_id} attempt={attempt}: {type(e).__name__}: {e}"
+            )
+            # flood wait is ~11 s, an earlier retry can't succeed
+            if isinstance(e, FloodWaitError):
+                return None
+        if attempt == 1:
+            # mostly ValueError: aiogram got the message first, Telethon does not know the user yet
+            await asyncio.sleep(2)
+    if full is None:
         return None
 
     photo = full.full_user.profile_photo
